@@ -599,9 +599,20 @@ router.get('/graficas', asyncHandler(async (req, res) => {
   res.json(await db.getCajaGraficas({ desde: req.query.desde, hasta: req.query.hasta, vista, bancos }));
 }));
 
+// La descripción de un gasto o ingreso cargado a mano se guarda en MAYÚSCULAS
+// ("pago electricista" → "PAGO ELECTRICISTA"). No aplica a empleados (el nombre sale
+// de la lista y agrupa sus cajas) ni a ítems vinculados a una boleta o espejos, cuyo
+// concepto lo mantiene el sistema.
+const TIPOS_DESCRIPCION_MAYUS = ['gasto', 'ingreso_extra'];
+const conceptoManual = (tipo, concepto) =>
+  TIPOS_DESCRIPCION_MAYUS.includes(tipo) && typeof concepto === 'string'
+    ? concepto.toLocaleUpperCase('es-AR')
+    : concepto;
+
 // POST /api/caja
 router.post('/', requireAdmin, audit('caja'), asyncHandler(async (req, res) => {
-  const { fecha, tipo, concepto, monto, metodo, subrubro_id, es_especial, movimiento_id, confirmado, idempotency_key } = req.body;
+  const { fecha, tipo, monto, metodo, subrubro_id, es_especial, movimiento_id, confirmado, idempotency_key } = req.body;
+  const concepto = movimiento_id ? req.body.concepto : conceptoManual(tipo, req.body.concepto);
   if (!fecha || !tipo || !concepto || !monto) return res.status(400).json({ error: 'Faltan campos' });
   const errorCampos = validarCamposCaja({ fecha, tipo, monto, metodo });
   if (errorCampos) return res.status(400).json({ error: errorCampos });
@@ -1008,7 +1019,10 @@ router.put('/:id', requireAdmin, audit('caja'), asyncHandler(async (req, res) =>
   const upd = {};
   if (fecha !== undefined) upd.fecha = fecha;
   if (tipo !== undefined) upd.tipo = tipo;
-  if (concepto !== undefined) upd.concepto = concepto;
+  if (concepto !== undefined) {
+    const esManual = actual.movimiento_id == null && !actual.origen;
+    upd.concepto = esManual ? conceptoManual(tipo ?? actual.tipo, concepto) : concepto;
+  }
   if (monto !== undefined) upd.monto = Number(monto);
   if (metodo !== undefined) upd.metodo = metodo;
   // Banco: se recalcula si cambia el método o el banco. Mantener uno ya desactivado

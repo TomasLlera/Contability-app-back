@@ -186,6 +186,17 @@ describe('Validación anti-desincronización en el PUT de Caja', () => {
     expect((await auth(request(app).put(`/api/caja/${cajaId}`)).send({ fecha: dia(-1) })).status).toBe(400);
   });
 
+  it('la descripción de gastos e ingresos manuales se guarda en MAYÚSCULAS (no la de empleados)', async () => {
+    const g = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'pago electricista', monto: 500, metodo: 'efectivo' });
+    expect((await CajaMovimiento.findById(g.body.id).lean()).concepto).toBe('PAGO ELECTRICISTA');
+    const i = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'ingreso_extra', concepto: 'mercadería vinoteca', monto: 100, metodo: 'efectivo' });
+    expect((await CajaMovimiento.findById(i.body.id).lean()).concepto).toBe('MERCADERÍA VINOTECA');
+    const e = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'empleado', concepto: 'Matias B', monto: 100, metodo: 'efectivo' });
+    expect((await CajaMovimiento.findById(e.body.id).lean()).concepto).toBe('Matias B');
+    await auth(request(app).put(`/api/caja/${g.body.id}`)).send({ concepto: 'luz edenor' });
+    expect((await CajaMovimiento.findById(g.body.id).lean()).concepto).toBe('LUZ EDENOR');
+  });
+
   it('un gasto manual sin factura se sigue editando libremente', async () => {
     const r = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'Luz', monto: 500, metodo: 'efectivo' });
     const e = await auth(request(app).put(`/api/caja/${r.body.id}`)).send({ monto: 650, fecha: dia(-1) });
