@@ -218,6 +218,58 @@ describe('Remito con pago confirmado', () => {
   });
 });
 
+describe('Pendientes de remito siguen el saldo real de la boleta', () => {
+  beforeEach(() => bootstrap());
+
+  const remito = async (monto = 1000) => {
+    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
+      .send({ tipo: 'factura', documento: 'remito', monto, fecha: dia(-15), fecha_vencimiento: dia(-5) });
+    const item = await CajaMovimiento.findOne({ movimiento_id: f.body.id, confirmado: false }).lean();
+    return { facturaId: f.body.id, cajaId: item._id };
+  };
+  const pagoSubrubro = (facturaId, monto, tipo = 'pago') => auth(request(app).post(`/api/movimientos/${subrubroId}`))
+    .send({ tipo, pago: monto, fecha: hoy(), metodo_pago: 'efectivo', facturas_vinculadas_ids: [facturaId] });
+
+  it('después de un pago parcial en Caja, los pagos desde el subrubro bajan el resto y lo borran al saldarse', async () => {
+    const { facturaId, cajaId } = await remito();
+    await confirmar(cajaId, { monto: 400 });
+    expect((await pendientesDe(facturaId))[0].monto).toBe(600);
+
+    await pagoSubrubro(facturaId, 200);
+    expect((await pendientesDe(facturaId))[0].monto).toBe(400);
+
+    await pagoSubrubro(facturaId, 400);
+    expect(await pendientesDe(facturaId)).toHaveLength(0);
+  });
+
+  it('remito pagado completo desde el subrubro: el pendiente desaparece y no se puede pagar dos veces', async () => {
+    const { facturaId, cajaId } = await remito();
+    await pagoSubrubro(facturaId, 1000);
+    expect(await CajaMovimiento.findById(cajaId).lean()).toBeNull();
+    expect(await Movimiento.countDocuments({ tipo: 'pago' })).toBe(1);
+  });
+
+  it('una NC cargada en el subrubro baja el pendiente del remito antes de pagarlo', async () => {
+    const { facturaId, cajaId } = await remito();
+    expect((await pagoSubrubro(facturaId, 75, 'nota_credito')).status).toBe(200);
+    expect((await CajaMovimiento.findById(cajaId).lean()).monto).toBe(925);
+    await confirmar(cajaId);
+    expect((await Movimiento.findById(facturaId).lean()).pagado).toBe(true);
+    const pagos = await Movimiento.find({ tipo: 'pago' }).lean();
+    expect(pagos.reduce((s, p) => s + p.pago, 0)).toBe(925);
+  });
+
+  it('un pendiente de remito desactualizado se rechaza al confirmar y el auto-sync lo corrige', async () => {
+    const { facturaId, cajaId } = await remito();
+    await pagoSubrubro(facturaId, 300);
+    await CajaMovimiento.updateOne({ _id: cajaId }, { $set: { monto: 1000 } }); // estado previo al fix
+    expect((await confirmar(cajaId)).status).toBe(409);
+    expect(await Movimiento.countDocuments({ tipo: 'pago' })).toBe(1);
+    await sync();
+    expect((await CajaMovimiento.findById(cajaId).lean())).toMatchObject({ monto: 700, confirmado: false, metodo: 'efectivo' });
+  });
+});
+
 describe('Pagos nacidos en Caja editados o borrados desde el subrubro', () => {
   it('editar el pago en el subrubro actualiza fecha y monto del ítem de Caja', async () => {
     await bootstrap();

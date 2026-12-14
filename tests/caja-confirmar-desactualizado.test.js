@@ -45,19 +45,32 @@ const pagarDesdeSubrubro = (facturaId, monto_pago) =>
     .send({ tipo: 'pago', monto_pago, fecha: hoyLocal(), facturas_vinculadas_ids: [facturaId] });
 
 describe('POST /caja/:id/confirmar con un pendiente auto-sync desactualizado', () => {
-  it('rechaza si la factura ya se saldó desde el subrubro', async () => {
+  it('saldar la factura desde el subrubro borra el pendiente: confirmarlo no registra otro pago', async () => {
     const { facturaId, itemId } = await facturaSincronizada(1000);
     expect((await pagarDesdeSubrubro(facturaId, 1000)).status).toBe(200);
+    expect(await CajaMovimiento.findById(itemId).lean()).toBeNull();
 
     const r = await auth(request(app).post(`/api/caja/${itemId}/confirmar`)).send({});
-    expect(r.status).toBe(409);
-    expect(r.body.error).toMatch(/saldada/);
-    expect((await CajaMovimiento.findById(itemId).lean())?.confirmado).not.toBe(true);
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    // Solo queda el gasto espejo del pago del subrubro: ningún pago extra desde la Caja.
+    expect(await CajaMovimiento.countDocuments({ confirmado: true })).toBe(1);
+    expect(await CajaMovimiento.countDocuments({ confirmado: true, origen: { $ne: 'subrubro' } })).toBe(0);
   });
 
-  it('rechaza si el saldo bajó por un pago parcial, y confirma tras re-sincronizar', async () => {
+  it('un pago parcial desde el subrubro baja el pendiente en el momento', async () => {
     const { facturaId, itemId } = await facturaSincronizada(1000);
     expect((await pagarDesdeSubrubro(facturaId, 400)).status).toBe(200);
+    expect((await CajaMovimiento.findById(itemId).lean()).monto).toBe(600);
+    const ok = await auth(request(app).post(`/api/caja/${itemId}/confirmar`)).send({});
+    expect(ok.status).toBe(200);
+    expect(ok.body.monto).toBe(600);
+  });
+
+  it('rechaza un pendiente desactualizado (saldada o con otro saldo), y confirma tras re-sincronizar', async () => {
+    const { facturaId, itemId } = await facturaSincronizada(1000);
+    expect((await pagarDesdeSubrubro(facturaId, 400)).status).toBe(200);
+    // Estado que el fix ya no produce, pero que puede venir de datos viejos.
+    await CajaMovimiento.updateOne({ _id: itemId }, { $set: { monto: 1000 } });
 
     const r = await auth(request(app).post(`/api/caja/${itemId}/confirmar`)).send({});
     expect(r.status).toBe(409);

@@ -105,7 +105,20 @@ async function reconciliarAutoSync(autoItems, { movMap, saldoDe, subMap }) {
     // pertenecen a un subrubro DEUDA (restos con el signo viejo). Un gasto manual
     // vinculado a una factura de proveedor queda intacto.
     const esAuto = item.auto_sync || item.metodo == null;
-    if (!esAuto && subDe?.tipo_subrubro !== 'deuda') continue;
+    if (!esAuto && subDe?.tipo_subrubro !== 'deuda') {
+      // Pendiente de un remito o cargado a mano: no se le pisan fecha, concepto ni
+      // método, pero sí vale el saldo real de la boleta (o sobra si quedó saldada).
+      // Antes se salteaba entero y conservaba un monto viejo.
+      if (!f || f.tipo !== 'factura' || f.pagado || saldoDe(f) <= 0.005) {
+        toDelete.push(item._id);
+      } else {
+        const s = Number(saldoDe(f)) || 0;
+        if (Math.abs((item.monto || 0) - s) > 0.005) {
+          updateOps.push({ updateOne: { filter: { _id: item._id, confirmado: false }, update: { $set: { monto: s } } } });
+        }
+      }
+      continue;
+    }
     // Factura inexistente, ya no es factura, pagada o saldada → el pendiente sobra.
     if (!f || f.tipo !== 'factura' || f.pagado || saldoDe(f) <= 0.005) {
       toDelete.push(item._id);
@@ -688,7 +701,10 @@ router.post('/:id/confirmar', requireAdmin, audit('caja'), asyncHandler(async (r
   // Un pendiente auto-sync puede estar desactualizado: la Caja se muestra antes de
   // que termine el auto-sync, y la factura pudo pagarse, borrarse o cambiar de saldo
   // desde el Subrubro u otra pestaña. Confirmarlo así registraría un pago de más.
-  if (item.auto_sync && item.movimiento_id != null) {
+  // Vale para todo pendiente vinculado a una boleta, no solo los del auto-sync: un
+  // remito confirmado con su monto viejo después de pagarse desde el subrubro
+  // registraba el pago dos veces.
+  if (item.movimiento_id != null) {
     const saldo = await db.saldoFactura(item.movimiento_id);
     if (saldo == null) {
       return res.status(409).json({ error: 'La factura de este vencimiento ya no existe. Refrescá la Caja.' });

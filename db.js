@@ -285,6 +285,36 @@ async function recalcularPagos(subrubroId) {
     });
   }
   if (bulkOps.length > 0) await Movimiento.bulkWrite(bulkOps);
+  await syncPendientesCaja(movs, saldo);
+}
+
+// Todo pendiente de Caja vinculado a una boleta vale su SALDO real: se ajusta el
+// monto, o se borra si la boleta quedó saldada. Corre en cada recálculo del subrubro
+// (alta/edición/baja de pago, NC o boleta). Antes solo el auto-sync mantenía al día
+// los pendientes, y únicamente los suyos: el de un remito, o el resto de un pago
+// parcial de un remito, se quedaba con el monto viejo aunque desde el subrubro se
+// pagara o se cargara una NC, y confirmarlo registraba un pago de más.
+// Nunca toca un ítem confirmado (es un pago real) ni fecha, concepto o método.
+async function syncPendientesCaja(movs, saldos) {
+  const facIds = movs.filter(m => m.tipo === 'factura').map(m => m._id);
+  if (!facIds.length) return;
+  const pend = await CajaMovimiento.find(
+    { movimiento_id: { $in: facIds }, confirmado: false },
+    { monto: 1, movimiento_id: 1 },
+  ).lean();
+  const borrar = [];
+  const ops = [];
+  for (const p of pend) {
+    const s = saldos.get(p.movimiento_id) ?? 0;
+    if (s <= 0.005) borrar.push(p._id);
+    else if (Math.abs((p.monto || 0) - s) > 0.005) {
+      ops.push({ updateOne: { filter: { _id: p._id, confirmado: false }, update: { $set: { monto: s } } } });
+    }
+  }
+  // `confirmado: false` en el filtro: si se confirmó entre la lectura y la escritura,
+  // ya es un pago real y no se toca.
+  if (borrar.length) await CajaMovimiento.deleteMany({ _id: { $in: borrar }, confirmado: false });
+  if (ops.length) await CajaMovimiento.bulkWrite(ops, { ordered: false });
 }
 
 // Valida que una nota de crédito vinculada no supere el saldo pendiente de las
