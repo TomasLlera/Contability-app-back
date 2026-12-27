@@ -35,7 +35,6 @@ const COLUMNS = [
   { key: 'percepcion_iva',  label: 'Percepción IVA',  tipo: 'monto', sum: false, syn: ['Percepción IVA', 'Percepcion IVA', 'Perc. IVA', 'Percepción de IVA', 'Percep. IVA', 'Percep IVA'] },
   { key: 'ingresos_brutos', label: 'Ingresos Brutos', tipo: 'monto', sum: false, syn: ['Ingresos Brutos', 'IIBB', 'Ing. Brutos', 'Percepción IIBB', 'Percepcion IIBB', 'Perc. IIBB', 'Ingresos Brutos Percepción'] },
 ];
-const SUM_FIELDS = COLUMNS.filter(c => c.sum).map(c => c.key); // iva_21, neto_gravado, total_iva, imp_total
 
 // Normaliza un encabezado: minúsculas, sin acentos, solo alfanumérico → "IVA 21%" == "iva 21" == "iva21".
 const norm = s => (s ?? '').toString().toLowerCase().normalize('NFD')

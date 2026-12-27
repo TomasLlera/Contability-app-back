@@ -1495,7 +1495,7 @@ const db = {
     return { deleted: deletedCount + huerfanos + sumatorias };
   },
 
-  async crearPagoVinculado(subrubroId, { fecha, monto_pago, tipo = 'pago', facturas_vinculadas_ids = [], concepto_diferencia = 'Diferencia', campos_extra = {}, metodo_pago = null, banco_id = null, caja_mov_id = null, percepcion_iva = 0, ingresos_brutos = 0, idempotency_key = null }) {
+  async crearPagoVinculado(subrubroId, { fecha, monto_pago, tipo = 'pago', facturas_vinculadas_ids = [], campos_extra = {}, metodo_pago = null, banco_id = null, caja_mov_id = null, percepcion_iva = 0, ingresos_brutos = 0, idempotency_key = null }) {
     const sub = await Subrubro.findById(Number(subrubroId));
     if (!sub) throw errorNoEncontrado('Subrubro no encontrado');
     if (sub.tipo_subrubro === 'sumatoria') throw errorSubrubroSumatoria(sub);
@@ -1568,7 +1568,7 @@ const db = {
     return creado;
   },
 
-  async actualizarPagoVinculado(movId, { fecha, monto_pago, facturas_vinculadas_ids = [], concepto_diferencia = 'Diferencia', campos_extra = {}, metodo_pago, banco_id, percepcion_iva, ingresos_brutos }) {
+  async actualizarPagoVinculado(movId, { fecha, monto_pago, facturas_vinculadas_ids = [], campos_extra = {}, metodo_pago, banco_id, percepcion_iva, ingresos_brutos }) {
     const mov = await Movimiento.findById(Number(movId));
     if (!mov) throw errorNoEncontrado('Movimiento no encontrado');
     validarMovimiento({ fecha, pago: monto_pago });
@@ -2684,11 +2684,7 @@ const db = {
 };
 
 module.exports = db;
-module.exports.calcularProximoVencimiento = calcularProximoVencimiento;
-module.exports.calcularProximoDiaSemana = calcularProximoDiaSemana;
 module.exports.calcularProximoDiaMes = calcularProximoDiaMes;
 module.exports.calcularVencimientoSub = calcularVencimientoSub;
-module.exports.recomputarVencimientosSubrubro = recomputarVencimientosSubrubro;
 module.exports.computeSaldosFacturas = computeSaldosFacturas;
-module.exports.computeAplicaciones = computeAplicaciones;
 module.exports.resolverBanco = resolverBanco;

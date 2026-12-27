@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const XLSX = require('xlsx');
-const { Producto, MovimientoStock, Counter, Subrubro, Rubro } = require('../models');
+const { Producto, MovimientoStock, Counter, Subrubro } = require('../models');
 const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
 // Límite de 10 MB: el archivo se procesa en memoria (antes no había tope).

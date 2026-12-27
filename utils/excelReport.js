@@ -109,7 +109,7 @@ function zebra(ws, desde, hasta, ncols) {
 const flechaTendencia = (t) => (t === 'sube' ? '↑ Crecimiento' : t === 'baja' ? '↓ Caída' : '= Sin cambio');
 
 module.exports = {
-  ExcelJS, COLORS, MONEDA, nombreMes,
+  COLORS, MONEDA, nombreMes,
   nuevoWorkbook, escribirTitulo, escribirHeader,
   agregarDataBar, colorearSigno, zebra, flechaTendencia,
 };

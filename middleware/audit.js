@@ -106,4 +106,4 @@ function audit(recurso, opts = {}) {
   };
 }
 
-module.exports = { audit, writeAudit, redact };
+module.exports = { audit, writeAudit };
