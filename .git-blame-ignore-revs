@@ -1,0 +1,5 @@
+# Commits que solo cambian formato: git blame los saltea.
+# Uso local: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# chore(formato): aplicar Prettier
+cf7b3fe76a7f81dd8f2789e63f5894cdebb2b484
