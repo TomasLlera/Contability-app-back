@@ -534,16 +534,10 @@ const tarjetaSchema = new mongoose.Schema({
   empleado: { type: String, default: '' },
   user_id: { type: Number, default: null },
 
-  // Infraestructura reservada (NO usar todavía).
-  // TODO: implementar cálculo de retenciones cuando se active. La idea es que cada
-  // tipo de tarjeta tenga un % de retención bancaria configurable y que el neto sea
-  // monto - (monto * retencion_pct / 100). Hoy ambos campos quedan en null y ningún
-  // total del sistema los lee: los reportes usan `monto` (bruto).
+  // Reservados: retencion_pct, monto_neto y fecha_acreditacion quedan en null y ningún
+  // total los lee (los reportes usan `monto`, el bruto).
   retencion_pct: { type: Number, default: null },
   monto_neto: { type: Number, default: null },
-  // TODO: impacto diferenciado en cash flow. Cada tipo acredita en una fecha distinta
-  // (QR/débito ~inmediato, crédito a 18 días, etc.). Cuando se active, esta fecha
-  // decide en qué día impacta la plata en Caja, en vez de `fecha`.
   fecha_acreditacion: { type: String, default: null },
 
   created_at: String,
