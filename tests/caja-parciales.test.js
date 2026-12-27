@@ -8,9 +8,9 @@ const { hoyLocal, sumarDias } = require('../utils/tz');
 setupTestDb();
 
 let token, subrubroId;
-const auth = (req) => req.set('Authorization', `Bearer ${token}`);
+const auth = req => req.set('Authorization', `Bearer ${token}`);
 const hoy = () => hoyLocal();
-const dia = (n) => sumarDias(hoyLocal(), n);
+const dia = n => sumarDias(hoyLocal(), n);
 
 async function bootstrap({ aplicaDescuento = false } = {}) {
   // Esperar los índices: el único de "un pendiente por factura" es parte de lo que
@@ -29,8 +29,14 @@ async function bootstrap({ aplicaDescuento = false } = {}) {
 }
 
 async function facturaEnCaja({ monto = 1000, documento = 'factura' } = {}) {
-  const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-    .send({ tipo: 'factura', documento, monto, fecha: dia(-15), fecha_vencimiento: dia(-5), metodo_pago: 'efectivo' });
+  const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+    tipo: 'factura',
+    documento,
+    monto,
+    fecha: dia(-15),
+    fecha_vencimiento: dia(-5),
+    metodo_pago: 'efectivo',
+  });
   expect(f.status).toBe(200);
   await auth(request(app).post('/api/caja/auto-sync').query({ fecha: hoy() }));
   const item = await CajaMovimiento.findOne({ movimiento_id: f.body.id, confirmado: false }).lean();
@@ -39,7 +45,7 @@ async function facturaEnCaja({ monto = 1000, documento = 'factura' } = {}) {
 }
 
 const sync = (fecha = hoy()) => auth(request(app).post('/api/caja/auto-sync').query({ fecha }));
-const pendientesDe = (facturaId) => CajaMovimiento.find({ movimiento_id: facturaId, confirmado: false }).lean();
+const pendientesDe = facturaId => CajaMovimiento.find({ movimiento_id: facturaId, confirmado: false }).lean();
 const confirmar = (id, body = {}) => auth(request(app).post(`/api/caja/${id}/confirmar`)).send({ fecha: hoy(), ...body });
 
 describe('Pago parcial desde Caja', () => {
@@ -62,7 +68,13 @@ describe('Pago parcial desde Caja', () => {
     // Mañana sigue apareciendo y el auto-sync no lo duplica.
     await sync(dia(1));
     expect(await pendientesDe(facturaId)).toHaveLength(1);
-    const cajaManiana = (await auth(request(app).get('/api/caja').query({ fecha: dia(1) }))).body;
+    const cajaManiana = (
+      await auth(
+        request(app)
+          .get('/api/caja')
+          .query({ fecha: dia(1) })
+      )
+    ).body;
     expect(cajaManiana.some(c => c.id === pend[0]._id)).toBe(true);
 
     // Pagar el resto salda la factura.
@@ -144,8 +156,13 @@ describe('Editar la boleta desde Caja', () => {
   });
 
   it('funciona con remitos (y el remito no lleva percepciones)', async () => {
-    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-      .send({ tipo: 'factura', documento: 'remito', monto: 500, fecha: dia(-3), fecha_vencimiento: dia(-1) });
+    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+      tipo: 'factura',
+      documento: 'remito',
+      monto: 500,
+      fecha: dia(-3),
+      fecha_vencimiento: dia(-1),
+    });
     const item = await CajaMovimiento.findOne({ movimiento_id: f.body.id }).lean();
     const r = await auth(request(app).put(`/api/caja/${item._id}/boleta`)).send({ monto: 550, percepcion_iva: 9 });
     expect(r.status).toBe(200);
@@ -189,7 +206,13 @@ describe('Validación anti-desincronización en el PUT de Caja', () => {
   it('la descripción de gastos e ingresos manuales se guarda en MAYÚSCULAS (no la de empleados)', async () => {
     const g = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'pago electricista', monto: 500, metodo: 'efectivo' });
     expect((await CajaMovimiento.findById(g.body.id).lean()).concepto).toBe('PAGO ELECTRICISTA');
-    const i = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'ingreso_extra', concepto: 'mercadería vinoteca', monto: 100, metodo: 'efectivo' });
+    const i = await auth(request(app).post('/api/caja')).send({
+      fecha: hoy(),
+      tipo: 'ingreso_extra',
+      concepto: 'mercadería vinoteca',
+      monto: 100,
+      metodo: 'efectivo',
+    });
     expect((await CajaMovimiento.findById(i.body.id).lean()).concepto).toBe('MERCADERÍA VINOTECA');
     const e = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'empleado', concepto: 'Matias B', monto: 100, metodo: 'efectivo' });
     expect((await CajaMovimiento.findById(e.body.id).lean()).concepto).toBe('Matias B');
@@ -201,12 +224,20 @@ describe('Validación anti-desincronización en el PUT de Caja', () => {
     const r = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'Luz', monto: 500, metodo: 'efectivo' });
     const e = await auth(request(app).put(`/api/caja/${r.body.id}`)).send({ monto: 650, fecha: dia(-1) });
     expect(e.status).toBe(200);
-    expect((await CajaMovimiento.findById(r.body.id).lean())).toMatchObject({ monto: 650, fecha: dia(-1) });
+    expect(await CajaMovimiento.findById(r.body.id).lean()).toMatchObject({ monto: 650, fecha: dia(-1) });
   });
 
   it('cargar a mano un gasto vinculado a una factura que ya tiene pendiente da 409, no 500', async () => {
     const { facturaId } = await facturaEnCaja();
-    const r = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'x', monto: 1000, metodo: 'efectivo', subrubro_id: subrubroId, movimiento_id: facturaId });
+    const r = await auth(request(app).post('/api/caja')).send({
+      fecha: hoy(),
+      tipo: 'gasto',
+      concepto: 'x',
+      monto: 1000,
+      metodo: 'efectivo',
+      subrubro_id: subrubroId,
+      movimiento_id: facturaId,
+    });
     expect(r.status).toBe(409);
   });
 });
@@ -215,12 +246,23 @@ describe('Remito con pago confirmado', () => {
   beforeEach(() => bootstrap());
 
   it('editar el remito no toca el ítem confirmado; el resto va a un pendiente aparte', async () => {
-    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-      .send({ tipo: 'factura', documento: 'remito', monto: 1000, fecha: dia(-15), fecha_vencimiento: dia(-5) });
+    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+      tipo: 'factura',
+      documento: 'remito',
+      monto: 1000,
+      fecha: dia(-15),
+      fecha_vencimiento: dia(-5),
+    });
     const item = await CajaMovimiento.findOne({ movimiento_id: f.body.id }).lean();
     await confirmar(item._id, { monto: 600 });
-    await auth(request(app).put(`/api/movimientos/${f.body.id}`))
-      .send({ tipo: 'factura', documento: 'remito', monto: 1200, fecha: dia(-15), fecha_vencimiento: dia(-5), concepto: 'editado' });
+    await auth(request(app).put(`/api/movimientos/${f.body.id}`)).send({
+      tipo: 'factura',
+      documento: 'remito',
+      monto: 1200,
+      fecha: dia(-15),
+      fecha_vencimiento: dia(-5),
+      concepto: 'editado',
+    });
 
     expect(await CajaMovimiento.findById(item._id).lean()).toMatchObject({ confirmado: true, monto: 600, fecha: hoy() });
     const pend = await pendientesDe(f.body.id);
@@ -233,13 +275,24 @@ describe('Pendientes de remito siguen el saldo real de la boleta', () => {
   beforeEach(() => bootstrap());
 
   const remito = async (monto = 1000) => {
-    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-      .send({ tipo: 'factura', documento: 'remito', monto, fecha: dia(-15), fecha_vencimiento: dia(-5) });
+    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+      tipo: 'factura',
+      documento: 'remito',
+      monto,
+      fecha: dia(-15),
+      fecha_vencimiento: dia(-5),
+    });
     const item = await CajaMovimiento.findOne({ movimiento_id: f.body.id, confirmado: false }).lean();
     return { facturaId: f.body.id, cajaId: item._id };
   };
-  const pagoSubrubro = (facturaId, monto, tipo = 'pago') => auth(request(app).post(`/api/movimientos/${subrubroId}`))
-    .send({ tipo, pago: monto, fecha: hoy(), metodo_pago: 'efectivo', facturas_vinculadas_ids: [facturaId] });
+  const pagoSubrubro = (facturaId, monto, tipo = 'pago') =>
+    auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+      tipo,
+      pago: monto,
+      fecha: hoy(),
+      metodo_pago: 'efectivo',
+      facturas_vinculadas_ids: [facturaId],
+    });
 
   it('después de un pago parcial en Caja, los pagos desde el subrubro bajan el resto y lo borran al saldarse', async () => {
     const { facturaId, cajaId } = await remito();
@@ -277,7 +330,7 @@ describe('Pendientes de remito siguen el saldo real de la boleta', () => {
     expect((await confirmar(cajaId)).status).toBe(409);
     expect(await Movimiento.countDocuments({ tipo: 'pago' })).toBe(1);
     await sync();
-    expect((await CajaMovimiento.findById(cajaId).lean())).toMatchObject({ monto: 700, confirmado: false, metodo: 'efectivo' });
+    expect(await CajaMovimiento.findById(cajaId).lean()).toMatchObject({ monto: 700, confirmado: false, metodo: 'efectivo' });
   });
 });
 
@@ -286,8 +339,12 @@ describe('Pagos nacidos en Caja editados o borrados desde el subrubro', () => {
     await bootstrap();
     const { facturaId, cajaId } = await facturaEnCaja();
     const r = await confirmar(cajaId);
-    const e = await auth(request(app).put(`/api/movimientos/${r.body.pago_mov_id}/pago-vinculado`))
-      .send({ fecha: dia(-3), monto_pago: 800, facturas_vinculadas_ids: [facturaId], metodo_pago: 'transferencia' });
+    const e = await auth(request(app).put(`/api/movimientos/${r.body.pago_mov_id}/pago-vinculado`)).send({
+      fecha: dia(-3),
+      monto_pago: 800,
+      facturas_vinculadas_ids: [facturaId],
+      metodo_pago: 'transferencia',
+    });
     expect(e.status).toBe(200);
     expect(await CajaMovimiento.findById(cajaId).lean()).toMatchObject({ fecha: dia(-3), monto: 800, metodo: 'transferencia' });
   });
@@ -301,7 +358,12 @@ describe('Pagos nacidos en Caja editados o borrados desde el subrubro', () => {
     await auth(request(app).delete(`/api/movimientos/${r.body.pago_mov_id}`));
     expect(await Movimiento.countDocuments({ tipo: 'nota_credito' })).toBe(0);
     expect(await CajaMovimiento.findById(cajaId).lean()).toMatchObject({
-      confirmado: false, monto: 1000, descuento: 0, monto_bruto: null, nc_mov_id: null, pago_mov_id: null,
+      confirmado: false,
+      monto: 1000,
+      descuento: 0,
+      monto_bruto: null,
+      nc_mov_id: null,
+      pago_mov_id: null,
     });
 
     const r2 = await confirmar(cajaId);

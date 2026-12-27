@@ -27,14 +27,11 @@ async function bootstrap() {
   subrubroId = sid;
 }
 
-const crear = (body) =>
-  request(app).post(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
+const crear = body => request(app).post(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
 
-const pagoVinculado = (body) =>
-  request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`).set('Authorization', `Bearer ${adminToken}`).send(body);
+const pagoVinculado = body => request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`).set('Authorization', `Bearer ${adminToken}`).send(body);
 
-const getMovs = async () =>
-  (await request(app).get(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`)).body.movimientos;
+const getMovs = async () => (await request(app).get(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`)).body.movimientos;
 
 describe('NC vinculada: se aplica al SALDO de la factura elegida', () => {
   beforeEach(bootstrap);
@@ -106,8 +103,8 @@ describe('NC vinculada: se aplica al SALDO de la factura elegida', () => {
     await pagoVinculado({ tipo: 'nota_credito', monto_pago: 50, fecha: hoy(), facturas_vinculadas_ids: [nueva.id] });
 
     const movs = await getMovs();
-    expect(movs.find(m => m.id === vieja.id).saldo).toBe(800);   // intacta
-    expect(movs.find(m => m.id === nueva.id).saldo).toBe(50);    // 100 − 50
+    expect(movs.find(m => m.id === vieja.id).saldo).toBe(800); // intacta
+    expect(movs.find(m => m.id === nueva.id).saldo).toBe(50); // 100 − 50
   });
 
   it('editar una NC permite subir el monto hasta el saldo (excluye su propia aplicación previa)', async () => {
@@ -115,14 +112,16 @@ describe('NC vinculada: se aplica al SALDO de la factura elegida', () => {
     const nc = (await pagoVinculado({ tipo: 'nota_credito', monto_pago: 300, fecha: hoy(), facturas_vinculadas_ids: [factura.id] })).body;
 
     // Subir la NC de 300 a 450: válido (el saldo sin esta NC es 500)
-    const ok = await request(app).put(`/api/movimientos/${nc.id}/pago-vinculado`)
+    const ok = await request(app)
+      .put(`/api/movimientos/${nc.id}/pago-vinculado`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto_pago: 450, fecha: hoy(), facturas_vinculadas_ids: [factura.id] });
     expect(ok.status).toBe(200);
     expect(ok.body.aplicaciones[0].saldo_posterior).toBe(50);
 
     // Subirla a 600: supera el monto/saldo total → rechazada
-    const mal = await request(app).put(`/api/movimientos/${nc.id}/pago-vinculado`)
+    const mal = await request(app)
+      .put(`/api/movimientos/${nc.id}/pago-vinculado`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto_pago: 600, fecha: hoy(), facturas_vinculadas_ids: [factura.id] });
     expect(mal.status).toBe(400);

@@ -19,12 +19,16 @@ beforeEach(async () => {
 });
 
 const admin = {
-  get: (u) => request(app).get(u).set('Authorization', `Bearer ${adminToken}`),
+  get: u => request(app).get(u).set('Authorization', `Bearer ${adminToken}`),
   post: (u, b) => request(app).post(u).set('Authorization', `Bearer ${adminToken}`).send(b),
   put: (u, b) => request(app).put(u).set('Authorization', `Bearer ${adminToken}`).send(b),
-  del: (u) => request(app).delete(u).set('Authorization', `Bearer ${adminToken}`),
+  del: u => request(app).delete(u).set('Authorization', `Bearer ${adminToken}`),
 };
-const binario = (r, cb) => { const c = []; r.on('data', x => c.push(x)); r.on('end', () => cb(null, Buffer.concat(c))); };
+const binario = (r, cb) => {
+  const c = [];
+  r.on('data', x => c.push(x));
+  r.on('end', () => cb(null, Buffer.concat(c)));
+};
 
 describe('IVA: configuración de columnas', () => {
   it('sin overrides, cada columna usa su nombre por defecto', async () => {
@@ -49,12 +53,22 @@ describe('IVA: configuración de columnas', () => {
 describe('IVA: compras cargadas a mano', () => {
   it('parsea fecha DD/MM/AAAA y montos con formato argentino; la percepción va aparte', async () => {
     const res = await admin.post('/api/iva/compras', {
-      fecha: '05/07/2026', razon_social: ' Proveedor SA ', imp_total: '$ 1.210,50', total_iva: '210,50', percepcion_iva: '30',
+      fecha: '05/07/2026',
+      razon_social: ' Proveedor SA ',
+      imp_total: '$ 1.210,50',
+      total_iva: '210,50',
+      percepcion_iva: '30',
     });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
-      fecha: '2026-07-05', mes: '2026-07', razon_social: 'Proveedor SA', imp_total: 1210.5,
-      total_iva: 210.5, percepcion_iva: 30, lote: 'manual', archivo: 'Carga manual',
+      fecha: '2026-07-05',
+      mes: '2026-07',
+      razon_social: 'Proveedor SA',
+      imp_total: 1210.5,
+      total_iva: 210.5,
+      percepcion_iva: 30,
+      lote: 'manual',
+      archivo: 'Carga manual',
       dedup_key: '2026-07-05|proveedorsa|121050',
     });
   });
@@ -68,7 +82,16 @@ describe('IVA: compras cargadas a mano', () => {
   it('lista, agrupa por lote y borra por id o por lote', async () => {
     await admin.post('/api/iva/compras', { fecha: '2026-07-01', razon_social: 'A', imp_total: 100 });
     const b = (await admin.post('/api/iva/compras', { fecha: '2026-07-02', razon_social: 'B', imp_total: 200 })).body;
-    await IvaCompra.create({ _id: 90, fecha: '2026-07-03', mes: '2026-07', razon_social: 'C', imp_total: 50, lote: 'L1', archivo: 'julio.xlsx', created_at: '2026-07-03 10:00' });
+    await IvaCompra.create({
+      _id: 90,
+      fecha: '2026-07-03',
+      mes: '2026-07',
+      razon_social: 'C',
+      imp_total: 50,
+      lote: 'L1',
+      archivo: 'julio.xlsx',
+      created_at: '2026-07-03 10:00',
+    });
 
     const lista = await admin.get('/api/iva/compras');
     expect(lista.body.map(c => c.razon_social)).toEqual(['C', 'B', 'A']);

@@ -11,7 +11,7 @@ let adminToken, subrubroId;
 const { hoyLocal, sumarDias } = require('../utils/tz');
 // Hoy en Argentina (como el backend): con UTC, después de las 21 era mañana.
 const hoy = () => hoyLocal();
-const enDias = (n) => sumarDias(hoyLocal(), n);
+const enDias = n => sumarDias(hoyLocal(), n);
 
 async function bootstrap() {
   const ah = await bcrypt.hash('admin123', 4);
@@ -28,11 +28,9 @@ async function bootstrap() {
   subrubroId = sid;
 }
 
-const crear = (body) =>
-  request(app).post(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
+const crear = body => request(app).post(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
 
-const getVenc = (dias = 30) =>
-  request(app).get(`/api/movimientos/vencimientos/proximos?dias=${dias}`).set('Authorization', `Bearer ${adminToken}`);
+const getVenc = (dias = 30) => request(app).get(`/api/movimientos/vencimientos/proximos?dias=${dias}`).set('Authorization', `Bearer ${adminToken}`);
 
 describe('Vencimientos: saldo (NC / pagos), no monto original', () => {
   beforeEach(bootstrap);
@@ -46,7 +44,7 @@ describe('Vencimientos: saldo (NC / pagos), no monto original', () => {
     const item = res.body.find(v => v.id === factura.id);
     expect(item).toBeTruthy();
     expect(item.saldo).toBe(700);
-    expect(item.monto).toBe(700);          // los consumidores muestran el saldo
+    expect(item.monto).toBe(700); // los consumidores muestran el saldo
     expect(item.monto_original).toBe(1000);
   });
 
@@ -85,7 +83,8 @@ describe('Validación: vencimiento nunca anterior a la emisión', () => {
 
   it('rechaza editar una factura dejando el vencimiento antes de la emisión', async () => {
     const factura = (await crear({ monto: 1000, fecha: hoy(), fecha_vencimiento: enDias(5), tipo: 'factura' })).body;
-    const res = await request(app).put(`/api/movimientos/${factura.id}`)
+    const res = await request(app)
+      .put(`/api/movimientos/${factura.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1000, fecha: hoy(), fecha_vencimiento: enDias(-1), tipo: 'factura' });
     expect(res.status).toBe(400);
@@ -100,27 +99,37 @@ describe('Modo de vencimiento "día fijo del mes" (integración)', () => {
 
   it('un subrubro con dia_mes calcula el vencimiento de la factura al día fijo del mes', async () => {
     // Subrubro con vencimiento el día 14 de cada mes
-    const sub = (await request(app).post(`/api/subrubros/1`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ nombre: 'Prov Día Fijo', modo_vencimiento: 'dia_mes', dia_mes_vencimiento: 14 })).body;
+    const sub = (
+      await request(app)
+        .post(`/api/subrubros/1`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ nombre: 'Prov Día Fijo', modo_vencimiento: 'dia_mes', dia_mes_vencimiento: 14 })
+    ).body;
     expect(sub.modo_vencimiento).toBe('dia_mes');
     expect(sub.dia_mes_vencimiento).toBe(14);
 
     // Factura emitida antes del 14 → vence el 14 del mismo mes (fecha pasada, válida)
-    const f1 = (await request(app).post(`/api/movimientos/${sub.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ monto: 1000, fecha: '2026-05-10', tipo: 'factura' })).body;
+    const f1 = (
+      await request(app)
+        .post(`/api/movimientos/${sub.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ monto: 1000, fecha: '2026-05-10', tipo: 'factura' })
+    ).body;
     expect(f1.fecha_vencimiento).toBe('2026-05-14');
 
     // Factura emitida después del 14 → vence el 14 del mes siguiente
-    const f2 = (await request(app).post(`/api/movimientos/${sub.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ monto: 1000, fecha: '2026-05-20', tipo: 'factura' })).body;
+    const f2 = (
+      await request(app)
+        .post(`/api/movimientos/${sub.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ monto: 1000, fecha: '2026-05-20', tipo: 'factura' })
+    ).body;
     expect(f2.fecha_vencimiento).toBe('2026-06-14');
   });
 
   it('rechaza dia_mes_vencimiento fuera de rango (1-31)', async () => {
-    const res = await request(app).post(`/api/subrubros/1`)
+    const res = await request(app)
+      .post(`/api/subrubros/1`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ nombre: 'Prov Inválido', modo_vencimiento: 'dia_mes', dia_mes_vencimiento: 40 });
     expect(res.status).toBeGreaterThanOrEqual(400);

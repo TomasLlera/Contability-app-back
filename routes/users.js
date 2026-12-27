@@ -23,7 +23,9 @@ router.get('/', requireAdmin, async (req, res, next) => {
   try {
     const users = await User.find({}, { password_hash: 0 }).lean();
     res.json(users.map(u => ({ ...u, id: u._id })));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /api/users — crear usuario (solo superadmin)
@@ -40,7 +42,9 @@ router.post('/', requireSuperAdmin, audit('user'), async (req, res, next) => {
     const id = await Counter.next('users');
     const user = await User.create({ _id: id, usuario: usuarioNormalizado, password_hash: hash, role, activo: true, created_at: new Date().toISOString() });
     res.json({ id: user._id, usuario: user.usuario, role: user.role, activo: user.activo });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // PUT /api/users/:id — editar rol y/o estado activo (solo superadmin)
@@ -69,7 +73,9 @@ router.put('/:id', requireSuperAdmin, audit('user'), async (req, res, next) => {
     invalidarUsuario(id);
     const updated = await User.findById(id, { password_hash: 0 }).lean();
     res.json({ ...updated, id: updated._id });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // DELETE /api/users/:id — eliminar usuario (solo superadmin)
@@ -85,7 +91,9 @@ router.delete('/:id', requireSuperAdmin, audit('user'), async (req, res, next) =
     await User.findByIdAndDelete(id);
     invalidarUsuario(id);
     res.json({ ok: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Roles que pueden cambiar SU PROPIA contraseña. El superadmin, además, cambia la de
@@ -96,7 +104,7 @@ const ROLES_CAMBIO_PROPIO = ['superadmin', 'admin'];
 // body: { password_actual, password_nueva }. Exige la actual. Como cambiar la
 // contraseña cierra las sesiones abiertas (token_version), devuelve un token nuevo
 // para que quien la cambió siga adentro en este dispositivo.
-router.put('/me/password', audit('user_password_propia', { idFromBody: (req) => req.user?.userId }), async (req, res, next) => {
+router.put('/me/password', audit('user_password_propia', { idFromBody: req => req.user?.userId }), async (req, res, next) => {
   try {
     const id = Number(req.user?.userId);
     if (!ROLES_CAMBIO_PROPIO.includes(req.user?.role)) {
@@ -104,17 +112,21 @@ router.put('/me/password', audit('user_password_propia', { idFromBody: (req) => 
     }
     const { password_actual, password_nueva } = req.body || {};
     if (typeof password_actual !== 'string' || !password_actual) return res.status(400).json({ error: 'Ingresá tu contraseña actual' });
-    if (typeof password_nueva !== 'string' || password_nueva.length < 6) return res.status(400).json({ error: 'La contraseña nueva debe tener al menos 6 caracteres' });
+    if (typeof password_nueva !== 'string' || password_nueva.length < 6)
+      return res.status(400).json({ error: 'La contraseña nueva debe tener al menos 6 caracteres' });
     const user = await User.findById(id);
     if (!user) return res.status(404).json({ error: 'No encontrado' });
     if (!(await bcrypt.compare(password_actual, user.password_hash))) return res.status(400).json({ error: 'La contraseña actual no es correcta' });
-    if (await bcrypt.compare(password_nueva, user.password_hash)) return res.status(400).json({ error: 'La contraseña nueva tiene que ser distinta de la actual' });
+    if (await bcrypt.compare(password_nueva, user.password_hash))
+      return res.status(400).json({ error: 'La contraseña nueva tiene que ser distinta de la actual' });
     const hash = await bcrypt.hash(password_nueva, 10);
     const actualizado = await User.findByIdAndUpdate(id, { password_hash: hash, $inc: { token_version: 1 } }, { returnDocument: 'after' }).lean();
     invalidarUsuario(id);
     const token = jwt.sign(payloadToken(actualizado), process.env.JWT_SECRET, { expiresIn: '7d' });
     res.json({ ok: true, token, role: actualizado.role });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // PUT /api/users/:id/password — cambiar contraseña de cualquier usuario (solo superadmin)
@@ -127,7 +139,9 @@ router.put('/:id/password', requireSuperAdmin, audit('user_password'), async (re
     await User.findByIdAndUpdate(Number(req.params.id), { password_hash: hash, $inc: { token_version: 1 } });
     invalidarUsuario(req.params.id);
     res.json({ ok: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

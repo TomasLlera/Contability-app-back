@@ -30,10 +30,11 @@ async function bootstrap() {
   await Subrubro.create({ _id: subId, rubro_id: rubroId, nombre: 'Proveedor A', monto_base: 0 });
 
   // Facturas en dos meses para tener saldo anterior y actual
-  await request(app).post(`/api/movimientos/${subId}`).set('Authorization', `Bearer ${superToken}`)
+  await request(app)
+    .post(`/api/movimientos/${subId}`)
+    .set('Authorization', `Bearer ${superToken}`)
     .send({ monto: 10000, fecha: '2026-06-10', tipo: 'factura' });
-  await request(app).post(`/api/movimientos/${subId}`).set('Authorization', `Bearer ${superToken}`)
-    .send({ monto: 2000, fecha: '2026-07-05', tipo: 'factura' });
+  await request(app).post(`/api/movimientos/${subId}`).set('Authorization', `Bearer ${superToken}`).send({ monto: 2000, fecha: '2026-07-05', tipo: 'factura' });
 }
 
 describe('S1 · Reporte mensual de subrubros', () => {
@@ -45,7 +46,11 @@ describe('S1 · Reporte mensual de subrubros', () => {
       .query({ mes: '2026-07' })
       .set('Authorization', `Bearer ${superToken}`)
       .buffer(true)
-      .parse((r, cb) => { const chunks = []; r.on('data', c => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); });
+      .parse((r, cb) => {
+        const chunks = [];
+        r.on('data', c => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('spreadsheetml');
@@ -54,10 +59,7 @@ describe('S1 · Reporte mensual de subrubros', () => {
   });
 
   it('404 si el rubro no existe', async () => {
-    const res = await request(app)
-      .get('/api/reportes/subrubros-mensual/99999')
-      .query({ mes: '2026-07' })
-      .set('Authorization', `Bearer ${superToken}`);
+    const res = await request(app).get('/api/reportes/subrubros-mensual/99999').query({ mes: '2026-07' }).set('Authorization', `Bearer ${superToken}`);
     expect(res.status).toBe(404);
   });
 });
@@ -70,7 +72,7 @@ describe('S1 · cálculo getSubrubrosMensual', () => {
     expect(mesAnterior).toBe('2026-06');
     const a = subrubros.find(s => s.id === subId);
     expect(a.saldoAnterior).toBe(10000); // solo la factura de junio
-    expect(a.saldoActual).toBe(12000);   // junio + julio impagas
+    expect(a.saldoActual).toBe(12000); // junio + julio impagas
     expect(a.diferencia).toBe(2000);
     expect(a.tendencia).toBe('sube');
     expect(a.facturadoMes).toBe(2000);
@@ -81,29 +83,27 @@ describe('S6 · gestión de usuarios por rol', () => {
   beforeEach(bootstrap);
 
   it('admin (no superadmin) no puede crear usuarios (403)', async () => {
-    const res = await request(app).post('/api/users')
+    const res = await request(app)
+      .post('/api/users')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ usuario: 'nuevo', password: 'clave123', role: 'viewer' });
     expect(res.status).toBe(403);
   });
 
   it('superadmin crea, edita rol y protege al último superadmin', async () => {
-    const crear = await request(app).post('/api/users')
+    const crear = await request(app)
+      .post('/api/users')
       .set('Authorization', `Bearer ${superToken}`)
       .send({ usuario: 'nuevo', password: 'clave123', role: 'viewer' });
     expect(crear.status).toBe(200);
 
-    const edit = await request(app).put(`/api/users/${crear.body.id}`)
-      .set('Authorization', `Bearer ${superToken}`)
-      .send({ role: 'admin' });
+    const edit = await request(app).put(`/api/users/${crear.body.id}`).set('Authorization', `Bearer ${superToken}`).send({ role: 'admin' });
     expect(edit.status).toBe(200);
     expect(edit.body.role).toBe('admin');
 
     // No se puede quitar el último superadmin (jefe)
     const jefe = await User.findOne({ usuario: 'jefe' }).lean();
-    const demote = await request(app).put(`/api/users/${jefe._id}`)
-      .set('Authorization', `Bearer ${superToken}`)
-      .send({ role: 'viewer' });
+    const demote = await request(app).put(`/api/users/${jefe._id}`).set('Authorization', `Bearer ${superToken}`).send({ role: 'viewer' });
     expect(demote.status).toBe(400);
   });
 
@@ -133,7 +133,11 @@ describe('S2 · Reporte mensual de caja', () => {
       .query({ mes: '2026-07' })
       .set('Authorization', `Bearer ${superToken}`)
       .buffer(true)
-      .parse((r, cb) => { const chunks = []; r.on('data', c => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); });
+      .parse((r, cb) => {
+        const chunks = [];
+        r.on('data', c => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('spreadsheetml');
@@ -150,7 +154,11 @@ describe('S8 · Backup export/import', () => {
       .get('/api/backup/export')
       .set('Authorization', `Bearer ${superToken}`)
       .buffer(true)
-      .parse((r, cb) => { const chunks = []; r.on('data', c => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); });
+      .parse((r, cb) => {
+        const chunks = [];
+        r.on('data', c => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
     expect(exp.status).toBe(200);
     expect(exp.headers['content-type']).toContain('zip');
     expect(exp.body.slice(0, 2).toString()).toBe('PK');
@@ -191,7 +199,8 @@ describe('S7 · auditoría captura estado previo', () => {
 
   it('un update de movimiento registra diff.before', async () => {
     const factura = await Movimiento.findOne({ subrubro_id: subId, monto: 2000 }).lean();
-    await request(app).put(`/api/movimientos/${factura._id}`)
+    await request(app)
+      .put(`/api/movimientos/${factura._id}`)
       .set('Authorization', `Bearer ${superToken}`)
       .send({ monto: 2500, fecha: '2026-07-05', tipo: 'factura' });
 

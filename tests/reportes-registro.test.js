@@ -9,7 +9,11 @@ setupTestDb();
 
 let viewerToken;
 
-const binario = (r, cb) => { const c = []; r.on('data', x => c.push(x)); r.on('end', () => cb(null, Buffer.concat(c))); };
+const binario = (r, cb) => {
+  const c = [];
+  r.on('data', x => c.push(x));
+  r.on('end', () => cb(null, Buffer.concat(c)));
+};
 
 async function bootstrap() {
   const id = await Counter.next('users');
@@ -28,7 +32,9 @@ async function descargar(ruta, query) {
 // columna A). Se saltean las celdas combinadas: el subtítulo del reporte repite el nombre del mes.
 function fila(ws, etiqueta) {
   let encontrada = null;
-  ws.eachRow((row) => { if (!encontrada && row.getCell(1).value === etiqueta && !row.getCell(1).isMerged) encontrada = row.values; });
+  ws.eachRow(row => {
+    if (!encontrada && row.getCell(1).value === etiqueta && !row.getCell(1).isMerged) encontrada = row.values;
+  });
   return encontrada;
 }
 
@@ -48,7 +54,7 @@ describe('Reporte de ventas por sistema', () => {
     await venta('2026-06-15', 1000, 'ticket');
     await venta('2026-07-01', 2000, 'ticket');
     await venta('2026-07-01', 1000, 'facturado');
-    await venta('2026-07-02', 500);              // cargada antes de que existiera el tipo
+    await venta('2026-07-02', 500); // cargada antes de que existiera el tipo
     await venta('2026-08-05', 3000, 'facturado');
   });
 
@@ -77,8 +83,14 @@ describe('Reporte de ventas por sistema', () => {
     const { wb } = await descargar('/api/reportes/ventas-sistema', { desde: '2026-07', hasta: '2026-07' });
     const ws = wb.getWorksheet('Detalle');
     const tipos = [];
-    ws.eachRow((row) => { if (['Ticket', 'Facturado'].includes(row.getCell(1).value)) tipos.push([row.getCell(1).value, row.getCell(2).value, row.getCell(5).value]); });
-    expect(tipos).toEqual([['Ticket', '2026-07-01', 2000], ['Facturado', '2026-07-01', 1000], ['Ticket', '2026-07-02', 500]]);
+    ws.eachRow(row => {
+      if (['Ticket', 'Facturado'].includes(row.getCell(1).value)) tipos.push([row.getCell(1).value, row.getCell(2).value, row.getCell(5).value]);
+    });
+    expect(tipos).toEqual([
+      ['Ticket', '2026-07-01', 2000],
+      ['Facturado', '2026-07-01', 1000],
+      ['Ticket', '2026-07-02', 500],
+    ]);
   });
 
   it('un mes sin ventas, sin fila TOTAL y con el aviso', async () => {
@@ -129,7 +141,13 @@ describe('Reporte de tarjetas', () => {
     const { wb } = await descargar('/api/reportes/tarjetas', { desde: '2026-07' });
     const ws = wb.getWorksheet('Por empleado');
     const filas = [];
-    ws.eachRow((row) => { if (['Ana', 'Beto', 'Sin asignar'].includes(row.getCell(1).value)) filas.push([row.getCell(1).value, row.getCell(7).value]); });
-    expect(filas).toEqual([['Ana', 1300], ['Sin asignar', 500], ['Beto', 200]]);
+    ws.eachRow(row => {
+      if (['Ana', 'Beto', 'Sin asignar'].includes(row.getCell(1).value)) filas.push([row.getCell(1).value, row.getCell(7).value]);
+    });
+    expect(filas).toEqual([
+      ['Ana', 1300],
+      ['Sin asignar', 500],
+      ['Beto', 200],
+    ]);
   });
 });

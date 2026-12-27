@@ -14,9 +14,7 @@ async function seedAdminIfNeeded() {
   const envUser = (process.env.ADMIN_USER || '').trim().toLowerCase();
   const envPass = (process.env.ADMIN_PASSWORD || '').trim();
   if (!envUser || !envPass) return;
-  const hash = envPass.startsWith('$2b$') || envPass.startsWith('$2a$')
-    ? envPass
-    : await bcrypt.hash(envPass, 10);
+  const hash = envPass.startsWith('$2b$') || envPass.startsWith('$2a$') ? envPass : await bcrypt.hash(envPass, 10);
   const id = await Counter.next('users');
   await User.create({ _id: id, usuario: envUser, password_hash: hash, role: 'superadmin', activo: true, created_at: new Date().toISOString() });
   logger.info({ usuario: envUser }, 'Super Admin migrado a la base de datos');
@@ -53,7 +51,14 @@ router.post('/login', async (req, res) => {
     }
     const passOk = await bcrypt.compare(password, user.password_hash);
     if (!passOk) {
-      await writeAudit({ usuario: user.usuario, user_id: user._id, accion: 'login_failed', recurso: 'auth', ip: req.ip, diff: { motivo: 'password_invalido' } });
+      await writeAudit({
+        usuario: user.usuario,
+        user_id: user._id,
+        accion: 'login_failed',
+        recurso: 'auth',
+        ip: req.ip,
+        diff: { motivo: 'password_invalido' },
+      });
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
     }
     const token = jwt.sign(payloadToken(user), process.env.JWT_SECRET, { expiresIn: '7d' });

@@ -24,7 +24,7 @@ const MODEL_MAP = {
   iva_compra: models.IvaCompra,
   iva_venta: models.IvaVenta,
   iva_credito: models.IvaCredito,
-  iva_ajuste: models.IvaAjuste,   // el :id es el mes 'YYYY-MM' (_id String)
+  iva_ajuste: models.IvaAjuste, // el :id es el mes 'YYYY-MM' (_id String)
   venta_sistema: models.VentaSistema,
   tarjeta: models.TarjetaTransaccion,
   recordatorio: models.Recordatorio,
@@ -75,13 +75,9 @@ function audit(recurso, opts = {}) {
 
     const originalJson = res.json.bind(res);
 
-    res.json = async (body) => {
+    res.json = async body => {
       if (res.statusCode < 400) {
-        const recurso_id = opts.idFromBody?.(req, body)
-          ?? req.params.id
-          ?? body?.id
-          ?? body?._id
-          ?? null;
+        const recurso_id = opts.idFromBody?.(req, body) ?? req.params.id ?? body?.id ?? body?._id ?? null;
 
         const diff = {
           before: before ?? undefined,

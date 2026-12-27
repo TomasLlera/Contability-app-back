@@ -11,7 +11,10 @@ const mongoose = require('mongoose');
 
 async function main() {
   const uri = process.env.MONGODB_URI;
-  if (!uri) { console.error('MONGODB_URI no definida'); process.exit(1); }
+  if (!uri) {
+    console.error('MONGODB_URI no definida');
+    process.exit(1);
+  }
 
   const dryRun = process.argv.includes('--dry-run');
   await mongoose.connect(uri);
@@ -50,4 +53,7 @@ async function main() {
   await mongoose.disconnect();
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

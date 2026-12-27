@@ -10,72 +10,107 @@ const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
 const { hoyLocal } = require('../utils/tz');
 
-router.get('/vencimientos/proximos', asyncHandler(async (req, res) => {
-  const dias = Number(req.query.dias) || 30;
-  // tipo: 'factura' (default, boletas a pagar) | 'deuda' (deudas a cobrar).
-  const tipo = req.query.tipo === 'deuda' ? 'deuda' : 'factura';
-  res.json(await db.getVencimientos(dias, tipo));
-}));
+router.get(
+  '/vencimientos/proximos',
+  asyncHandler(async (req, res) => {
+    const dias = Number(req.query.dias) || 30;
+    // tipo: 'factura' (default, boletas a pagar) | 'deuda' (deudas a cobrar).
+    const tipo = req.query.tipo === 'deuda' ? 'deuda' : 'factura';
+    res.json(await db.getVencimientos(dias, tipo));
+  })
+);
 
-router.get('/search', asyncHandler(async (req, res) => {
-  const { q, limit } = req.query;
-  if (!q || String(q).trim().length < 2) return res.json([]);
-  res.json(await db.searchMovimientos(q, limit));
-}));
+router.get(
+  '/search',
+  asyncHandler(async (req, res) => {
+    const { q, limit } = req.query;
+    if (!q || String(q).trim().length < 2) return res.json([]);
+    res.json(await db.searchMovimientos(q, limit));
+  })
+);
 
 const ES_FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 // Período mostrado: { anio, mes } (un mes) o { desde, hasta } (rango libre; los
 // dos extremos son opcionales). Sin ninguno de los dos devuelve el histórico.
-router.get('/:subrubroId', asyncHandler(async (req, res) => {
-  const { anio, mes, desde, hasta } = req.query;
-  for (const [k, v] of Object.entries({ desde, hasta })) {
-    if (v && !ES_FECHA_ISO.test(v)) {
-      const e = new Error(`Parámetro "${k}" inválido: se espera una fecha YYYY-MM-DD`);
-      e.statusCode = 400;
-      throw e;
+router.get(
+  '/:subrubroId',
+  asyncHandler(async (req, res) => {
+    const { anio, mes, desde, hasta } = req.query;
+    for (const [k, v] of Object.entries({ desde, hasta })) {
+      if (v && !ES_FECHA_ISO.test(v)) {
+        const e = new Error(`Parámetro "${k}" inválido: se espera una fecha YYYY-MM-DD`);
+        e.statusCode = 400;
+        throw e;
+      }
     }
-  }
-  // Punto de partida del total corrido: lo acumulado antes del período mostrado.
-  const corte = (anio && mes)
-    ? `${anio}-${String(mes).padStart(2, '0')}-01`
-    : (desde || null);
+    // Punto de partida del total corrido: lo acumulado antes del período mostrado.
+    const corte = anio && mes ? `${anio}-${String(mes).padStart(2, '0')}-01` : desde || null;
 
-  const [movs, sub, saldo_total] = await Promise.all([
-    db.getMovimientos(req.params.subrubroId, { anio, mes, desde, hasta }),
-    db.getSubrubro(req.params.subrubroId),
-    db.getSaldoTotal(req.params.subrubroId),
-  ]);
-  const saldo_anterior = corte
-    ? await db.getSaldoAnterior(req.params.subrubroId, corte)
-    : (sub?.monto_base ?? 0);
-  res.json({ movimientos: movs, monto_base: sub?.monto_base ?? 0, saldo_total, saldo_anterior });
-}));
+    const [movs, sub, saldo_total] = await Promise.all([
+      db.getMovimientos(req.params.subrubroId, { anio, mes, desde, hasta }),
+      db.getSubrubro(req.params.subrubroId),
+      db.getSaldoTotal(req.params.subrubroId),
+    ]);
+    const saldo_anterior = corte ? await db.getSaldoAnterior(req.params.subrubroId, corte) : (sub?.monto_base ?? 0);
+    res.json({ movimientos: movs, monto_base: sub?.monto_base ?? 0, saldo_total, saldo_anterior });
+  })
+);
 
-router.post('/:subrubroId', requireAdmin, audit('movimiento'), asyncHandler(async (req, res) => {
-  res.json(await db.createMovimiento(req.params.subrubroId, req.body));
-}));
+router.post(
+  '/:subrubroId',
+  requireAdmin,
+  audit('movimiento'),
+  asyncHandler(async (req, res) => {
+    res.json(await db.createMovimiento(req.params.subrubroId, req.body));
+  })
+);
 
-router.post('/:subrubroId/pago-vinculado', requireAdmin, audit('movimiento_pago_vinculado'), asyncHandler(async (req, res) => {
-  res.json(await db.crearPagoVinculado(req.params.subrubroId, req.body));
-}));
+router.post(
+  '/:subrubroId/pago-vinculado',
+  requireAdmin,
+  audit('movimiento_pago_vinculado'),
+  asyncHandler(async (req, res) => {
+    res.json(await db.crearPagoVinculado(req.params.subrubroId, req.body));
+  })
+);
 
-router.put('/:id', requireAdmin, audit('movimiento'), asyncHandler(async (req, res) => {
-  res.json(await db.updateMovimiento(req.params.id, req.body));
-}));
+router.put(
+  '/:id',
+  requireAdmin,
+  audit('movimiento'),
+  asyncHandler(async (req, res) => {
+    res.json(await db.updateMovimiento(req.params.id, req.body));
+  })
+);
 
-router.put('/:id/pago-vinculado', requireAdmin, audit('movimiento_pago_vinculado'), asyncHandler(async (req, res) => {
-  res.json(await db.actualizarPagoVinculado(req.params.id, req.body));
-}));
+router.put(
+  '/:id/pago-vinculado',
+  requireAdmin,
+  audit('movimiento_pago_vinculado'),
+  asyncHandler(async (req, res) => {
+    res.json(await db.actualizarPagoVinculado(req.params.id, req.body));
+  })
+);
 
-router.delete('/:id', requireAdmin, audit('movimiento'), asyncHandler(async (req, res) => {
-  await db.deleteMovimiento(req.params.id);
-  res.json({ ok: true });
-}));
+router.delete(
+  '/:id',
+  requireAdmin,
+  audit('movimiento'),
+  asyncHandler(async (req, res) => {
+    await db.deleteMovimiento(req.params.id);
+    res.json({ ok: true });
+  })
+);
 
-router.delete('/:subrubroId/movimientos', requireAdmin, audit('movimientos_bulk'), asyncHandler(async (req, res) => {
-  res.json(await db.clearMovimientos(req.params.subrubroId));
-}));
+router.delete(
+  '/:subrubroId/movimientos',
+  requireAdmin,
+  audit('movimientos_bulk'),
+  asyncHandler(async (req, res) => {
+    res.json(await db.clearMovimientos(req.params.subrubroId));
+  })
+);
 
 router.get('/export/:subrubroId', async (req, res) => {
   try {
@@ -134,7 +169,15 @@ router.get('/export/:subrubroId', async (req, res) => {
         }
         saldoAcum += (m.monto || 0) - (m.pago || 0) + extraEfecto;
         const tipoLabel = { factura: 'Factura', pago: 'Pago', nota_credito: 'Nota de Crédito', ajuste: 'Ajuste' }[m.tipo] || m.tipo;
-        const row = { Fecha: m.fecha || '', Tipo: tipoLabel, Monto: m.monto || '', Pago: m.pago || '', Estado: m.tipo === 'factura' ? (m.pagado ? 'Pagada' : 'Pendiente') : '', Concepto: m.concepto || '', Total: saldoAcum };
+        const row = {
+          Fecha: m.fecha || '',
+          Tipo: tipoLabel,
+          Monto: m.monto || '',
+          Pago: m.pago || '',
+          Estado: m.tipo === 'factura' ? (m.pagado ? 'Pagada' : 'Pendiente') : '',
+          Concepto: m.concepto || '',
+          Total: saldoAcum,
+        };
         for (const c of campos) row[c.nombre] = extra[c.nombre] ?? '';
         if (m.fecha_vencimiento) row['Vencimiento'] = m.fecha_vencimiento;
         return row;
@@ -152,7 +195,9 @@ router.get('/export/:subrubroId', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${sub.nombre}.xlsx"`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.send(buf);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movimientos_import'), async (req, res) => {
@@ -173,8 +218,9 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
     for (const [col, role] of Object.entries(mapping)) {
       const nc = col.toLowerCase().trim();
       if (!nc || !role || role === 'ignore') continue;
-      if (role === 'monto') { if (!montoCols.includes(nc)) montoCols.push(nc); }
-      else if (role.startsWith('campo:')) campoCols.push({ colName: nc, campoNombre: role.replace('campo:', '') });
+      if (role === 'monto') {
+        if (!montoCols.includes(nc)) montoCols.push(nc);
+      } else if (role.startsWith('campo:')) campoCols.push({ colName: nc, campoNombre: role.replace('campo:', '') });
       else {
         if (!roleCols[role]) roleCols[role] = [];
         if (!roleCols[role].includes(nc)) roleCols[role].push(nc);
@@ -182,7 +228,7 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
     }
 
     const pickCol = (row, cols) => {
-      for (const c of (cols || [])) {
+      for (const c of cols || []) {
         if (row[c] !== undefined && row[c] !== null) return row[c];
       }
       return null;
@@ -198,7 +244,8 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
       const sheet = expandirCeldasFusionadas(workbook.Sheets[sheetName]);
       const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
       const headerIdx = detectarFilaEncabezado(matrix, skipRows);
-      const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: null, range: headerIdx })
+      const rawRows = XLSX.utils
+        .sheet_to_json(sheet, { defval: null, range: headerIdx })
         .map(row => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.toLowerCase().trim(), v])));
       // Columnas efectivas POR HOJA: usa el mapeo global y, si la hoja no tiene esas
       // columnas, autodetecta fecha/monto/pago/vto desde sus propios encabezados.
@@ -239,7 +286,9 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
       }
       const fechasResueltas = corregirPicos(fechasBase);
 
-      let created = 0, skipped = 0, duplicates = 0;
+      let created = 0,
+        skipped = 0,
+        duplicates = 0;
 
       for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
         const row = rows[rowIdx];
@@ -249,9 +298,7 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
 
         // Un importe negativo en la columna de montos es una nota de crédito: antes
         // se tomaba el valor absoluto y entraba como una factura más.
-        const montos = effMonto
-          .map(col => ({ col, monto: parseMontoConSigno(row[col]) }))
-          .filter(({ monto }) => monto !== null && monto !== 0);
+        const montos = effMonto.map(col => ({ col, monto: parseMontoConSigno(row[col]) })).filter(({ monto }) => monto !== null && monto !== 0);
 
         const campos_extra = {};
         for (const { colName, campoNombre } of campoCols) {
@@ -259,7 +306,10 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
           if (v !== null && v !== undefined && v !== '') campos_extra[campoNombre] = toStr(v) || v;
         }
 
-        if (montos.length === 0 && pago === 0) { skipped++; continue; }
+        if (montos.length === 0 && pago === 0) {
+          skipped++;
+          continue;
+        }
 
         // Fecha futura → corregir restando años hasta que no sea futura
         if (fecha && fecha > fechaHoy) {
@@ -271,11 +321,18 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
 
         // Filtro de rango de fechas
         if (fecha) {
-          if (fechaDesde && fecha < fechaDesde) { skipped++; continue; }
-          if (fechaHasta && fecha > fechaHasta) { skipped++; continue; }
+          if (fechaDesde && fecha < fechaDesde) {
+            skipped++;
+            continue;
+          }
+          if (fechaHasta && fecha > fechaHasta) {
+            skipped++;
+            continue;
+          }
         } else if (fechaDesde || fechaHasta) {
           // Sin fecha y hay filtro activo → omitir
-          skipped++; continue;
+          skipped++;
+          continue;
         }
 
         const nroFactura = extraerNroFactura(campos_extra);
@@ -284,22 +341,52 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
             if (monto < 0) {
               // Nota de crédito: se imputa como cualquier NC no vinculada (FIFO).
               const nc = Math.abs(monto);
-              if (mode === 'skip_duplicates' && fecha && pagosExistentes.has(`${fecha}|${nc}`)) { duplicates++; continue; }
-              allMovsToInsert.push({ subrubro_id: subrubro._id, monto: 0, pago: nc, fecha, fecha_vencimiento: null, campos_extra, tipo: 'nota_credito', documento: null, facturas_vinculadas_ids: [], pagado: false, concepto: '', _ajuste_pago_id: null });
+              if (mode === 'skip_duplicates' && fecha && pagosExistentes.has(`${fecha}|${nc}`)) {
+                duplicates++;
+                continue;
+              }
+              allMovsToInsert.push({
+                subrubro_id: subrubro._id,
+                monto: 0,
+                pago: nc,
+                fecha,
+                fecha_vencimiento: null,
+                campos_extra,
+                tipo: 'nota_credito',
+                documento: null,
+                facturas_vinculadas_ids: [],
+                pagado: false,
+                concepto: '',
+                _ajuste_pago_id: null,
+              });
               if (fecha) pagosExistentes.add(`${fecha}|${nc}`);
               created++;
               continue;
             }
             if (mode === 'skip_duplicates') {
-              const isDup = nroFactura
-                ? nrosExistentes.has(nroFactura)
-                : (fecha ? fechaMontoExistentes.has(`${fecha}|${monto}`) : false);
-              if (isDup) { duplicates++; continue; }
+              const isDup = nroFactura ? nrosExistentes.has(nroFactura) : fecha ? fechaMontoExistentes.has(`${fecha}|${monto}`) : false;
+              if (isDup) {
+                duplicates++;
+                continue;
+              }
             }
             // Sin columna de vencimiento, se calcula con la regla del subrubro, igual
             // que en el alta manual (antes quedaba sin vencimiento y no llegaba a Caja).
             const venc = fecha_vencimiento || (fecha ? db.calcularVencimientoSub(fecha, subrubro) : null) || null;
-            allMovsToInsert.push({ subrubro_id: subrubro._id, monto, pago: 0, fecha, fecha_vencimiento: venc, campos_extra, tipo: 'factura', documento, facturas_vinculadas_ids: [], pagado: false, concepto: '', _ajuste_pago_id: null });
+            allMovsToInsert.push({
+              subrubro_id: subrubro._id,
+              monto,
+              pago: 0,
+              fecha,
+              fecha_vencimiento: venc,
+              campos_extra,
+              tipo: 'factura',
+              documento,
+              facturas_vinculadas_ids: [],
+              pagado: false,
+              concepto: '',
+              _ajuste_pago_id: null,
+            });
             if (nroFactura) nrosExistentes.add(nroFactura);
             else if (fecha) fechaMontoExistentes.add(`${fecha}|${monto}`);
             created++;
@@ -308,9 +395,22 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
 
         if (pago > 0) {
           const dupPago = mode === 'skip_duplicates' && fecha && pagosExistentes.has(`${fecha}|${pago}`);
-          if (dupPago) { duplicates++; }
-          else {
-            allMovsToInsert.push({ subrubro_id: subrubro._id, monto: 0, pago, fecha, fecha_vencimiento: fecha_vencimiento || null, campos_extra: {}, tipo: 'pago', facturas_vinculadas_ids: [], pagado: false, concepto: '', _ajuste_pago_id: null });
+          if (dupPago) {
+            duplicates++;
+          } else {
+            allMovsToInsert.push({
+              subrubro_id: subrubro._id,
+              monto: 0,
+              pago,
+              fecha,
+              fecha_vencimiento: fecha_vencimiento || null,
+              campos_extra: {},
+              tipo: 'pago',
+              facturas_vinculadas_ids: [],
+              pagado: false,
+              concepto: '',
+              _ajuste_pago_id: null,
+            });
             if (fecha) pagosExistentes.add(`${fecha}|${pago}`);
             created++;
           }
@@ -356,11 +456,31 @@ function toStr(val) {
 }
 
 // Palabras que delatan la fila de encabezado real (en hojas con fila de título arriba)
-const HEADER_TOKENS = ['fecha', 'importe', 'monto', 'debe', 'haber', 'pago', 'abono', 'cobrado', 'pagado', 'factura', 'comprobante', 'saldo', 'total', 'vencimiento', 'venc', 'vto', 'concepto', 'descripcion', 'detalle'];
+const HEADER_TOKENS = [
+  'fecha',
+  'importe',
+  'monto',
+  'debe',
+  'haber',
+  'pago',
+  'abono',
+  'cobrado',
+  'pagado',
+  'factura',
+  'comprobante',
+  'saldo',
+  'total',
+  'vencimiento',
+  'venc',
+  'vto',
+  'concepto',
+  'descripcion',
+  'detalle',
+];
 
 function puntuarFilaEncabezado(fila) {
   let score = 0;
-  for (const v of (fila || [])) {
+  for (const v of fila || []) {
     if (v == null) continue;
     const s = String(v).toLowerCase().trim();
     if (!s) continue;
@@ -373,20 +493,24 @@ function puntuarFilaEncabezado(fila) {
 // `matrix` = sheet_to_json con header:1. Devuelve el índice (0-based) con más
 // coincidencias de columnas conocidas; si ninguna supera el umbral, usa `desde`.
 function detectarFilaEncabezado(matrix, desde = 0, maxScan = 15) {
-  let mejorIdx = desde, mejorScore = -1;
+  let mejorIdx = desde,
+    mejorScore = -1;
   const fin = Math.min(matrix.length, desde + maxScan);
   for (let i = desde; i < fin; i++) {
     const score = puntuarFilaEncabezado(matrix[i]);
-    if (score > mejorScore) { mejorScore = score; mejorIdx = i; }
+    if (score > mejorScore) {
+      mejorScore = score;
+      mejorIdx = i;
+    }
   }
   return mejorScore >= 2 ? mejorIdx : desde;
 }
 
 // Alias de columnas por rol (espejo del frontend) para autodetección por hoja.
 const ROLE_ALIASES = {
-  fecha:             ['fecha', 'date', 'fecha pago', 'fecha factura'],
-  monto:             ['monto', 'importe', 'debe', 'amount', 'valor', 'precio'],
-  pago:              ['pago', 'abono', 'pagado', 'payment', 'haber', 'cobrado'],
+  fecha: ['fecha', 'date', 'fecha pago', 'fecha factura'],
+  monto: ['monto', 'importe', 'debe', 'amount', 'valor', 'precio'],
+  pago: ['pago', 'abono', 'pagado', 'payment', 'haber', 'cobrado'],
   fecha_vencimiento: ['vencimiento', 'venc', 'vto', 'expira', 'fecha venc'],
 };
 
@@ -444,7 +568,7 @@ function parseDate(val) {
   return null;
 }
 
-const MESES_ES = { ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,oct:10,nov:11,dic:12,jan:1,apr:4,aug:8,dec:12 };
+const MESES_ES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, oct: 10, nov: 11, dic: 12, jan: 1, apr: 4, aug: 8, dec: 12 };
 
 function parsePartialDate(val) {
   if (!val || val instanceof Date) return null;
@@ -453,7 +577,10 @@ function parsePartialDate(val) {
   if (parseDate(val)) return null;
   // DD-MON sin año: "15-mar", "5/abr"
   const m1 = s.match(/^(\d{1,2})[-\/\s]([a-záéíóú]+)\s*$/);
-  if (m1) { const month = MESES_ES[m1[2].substring(0, 3)]; if (month) return { day: parseInt(m1[1]), month }; }
+  if (m1) {
+    const month = MESES_ES[m1[2].substring(0, 3)];
+    if (month) return { day: parseInt(m1[1]), month };
+  }
   // DD/MM sin año: "15/03" o "15-03"
   const m2 = s.match(/^(\d{1,2})[-\/](\d{1,2})$/);
   if (m2) return { day: parseInt(m2[1]), month: parseInt(m2[2]) };
@@ -461,32 +588,50 @@ function parsePartialDate(val) {
 }
 
 function inferirAniosSheet(rows, dateCols) {
-  const candidates = Array.isArray(dateCols) ? dateCols : (dateCols ? [dateCols] : []);
-  let dateCol = null, parciales = null;
+  const candidates = Array.isArray(dateCols) ? dateCols : dateCols ? [dateCols] : [];
+  let dateCol = null,
+    parciales = null;
   for (const col of candidates) {
     const p = rows.map(r => parsePartialDate(r[col]));
-    if (!p.every(x => x === null)) { dateCol = col; parciales = p; break; }
+    if (!p.every(x => x === null)) {
+      dateCol = col;
+      parciales = p;
+      break;
+    }
   }
   if (!dateCol) return rows;
 
   const aniosAsignados = new Array(rows.length).fill(null);
   const anioActual = Number(hoyLocal().slice(0, 4));
   let ultimoIdx = -1;
-  for (let i = parciales.length - 1; i >= 0; i--) { if (parciales[i]) { ultimoIdx = i; break; } }
+  for (let i = parciales.length - 1; i >= 0; i--) {
+    if (parciales[i]) {
+      ultimoIdx = i;
+      break;
+    }
+  }
   if (ultimoIdx === -1) return rows;
 
   let anio = anioActual;
   // Si asignar el año actual al último registro generaría una fecha futura, retroceder un año
   const ultimoParcial = parciales[ultimoIdx];
   if (ultimoParcial) {
-    const tentativa = `${anio}-${String(ultimoParcial.month).padStart(2,'0')}-${String(ultimoParcial.day).padStart(2,'0')}`;
+    const tentativa = `${anio}-${String(ultimoParcial.month).padStart(2, '0')}-${String(ultimoParcial.day).padStart(2, '0')}`;
     if (tentativa > hoyLocal()) anio--;
   }
   aniosAsignados[ultimoIdx] = anio;
   for (let i = ultimoIdx - 1; i >= 0; i--) {
-    if (!parciales[i]) { aniosAsignados[i] = anio; continue; }
+    if (!parciales[i]) {
+      aniosAsignados[i] = anio;
+      continue;
+    }
     let mesSiguiente = null;
-    for (let j = i + 1; j <= ultimoIdx; j++) { if (parciales[j]) { mesSiguiente = parciales[j].month; break; } }
+    for (let j = i + 1; j <= ultimoIdx; j++) {
+      if (parciales[j]) {
+        mesSiguiente = parciales[j].month;
+        break;
+      }
+    }
     if (mesSiguiente !== null && parciales[i].month > mesSiguiente) anio--;
     aniosAsignados[i] = anio;
   }
@@ -505,9 +650,20 @@ function corregirPicos(fechas) {
   const res = [...fechas];
   for (let i = 0; i < res.length; i++) {
     if (!res[i]) continue;
-    let prev = null, next = null;
-    for (let j = i - 1; j >= 0; j--) { if (res[j]) { prev = res[j]; break; } }
-    for (let j = i + 1; j < res.length; j++) { if (res[j]) { next = res[j]; break; } }
+    let prev = null,
+      next = null;
+    for (let j = i - 1; j >= 0; j--) {
+      if (res[j]) {
+        prev = res[j];
+        break;
+      }
+    }
+    for (let j = i + 1; j < res.length; j++) {
+      if (res[j]) {
+        next = res[j];
+        break;
+      }
+    }
     if (!prev || !next) continue;
     const diasDesdePrev = (new Date(res[i]) - new Date(prev)) / 86400000;
     if (diasDesdePrev > 60 && res[i] > next) res[i] = null;
@@ -522,7 +678,10 @@ function parseMontoConSigno(val) {
   if (typeof val === 'number') return Number.isFinite(val) ? val : null;
   let str = String(val).replace(/[$\s]/g, '');
   let signo = 1;
-  if (/^\(.*\)$/.test(str)) { signo = -1; str = str.slice(1, -1); }
+  if (/^\(.*\)$/.test(str)) {
+    signo = -1;
+    str = str.slice(1, -1);
+  }
   const n = parseFloat(str.replace(/\./g, '').replace(',', '.'));
   return isNaN(n) ? null : signo * n;
 }

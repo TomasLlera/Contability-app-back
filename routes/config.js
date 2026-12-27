@@ -8,18 +8,20 @@ async function sendVencimientosEmail(to, vencimientos) {
   const { Resend } = require('resend');
   const resend = new Resend(process.env.RESEND_API_KEY);
 
-  const fmt = (n) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n ?? 0);
+  const fmt = n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n ?? 0);
   // Los nombres de subrubro/rubro los carga el usuario: se escapan antes de meterlos
   // en el HTML del email.
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-  const rows = vencimientos.map(v => {
-    const estado = v.dias_restantes < 0
-      ? `<span style="color:#dc2626">Vencida hace ${Math.abs(v.dias_restantes)} día${Math.abs(v.dias_restantes) !== 1 ? 's' : ''}</span>`
-      : v.dias_restantes === 0
-        ? `<span style="color:#dc2626">Vence hoy</span>`
-        : `<span style="color:#d97706">Vence en ${v.dias_restantes} día${v.dias_restantes !== 1 ? 's' : ''}</span>`;
-    return `
+  const rows = vencimientos
+    .map(v => {
+      const estado =
+        v.dias_restantes < 0
+          ? `<span style="color:#dc2626">Vencida hace ${Math.abs(v.dias_restantes)} día${Math.abs(v.dias_restantes) !== 1 ? 's' : ''}</span>`
+          : v.dias_restantes === 0
+            ? `<span style="color:#dc2626">Vence hoy</span>`
+            : `<span style="color:#d97706">Vence en ${v.dias_restantes} día${v.dias_restantes !== 1 ? 's' : ''}</span>`;
+      return `
       <tr style="border-bottom:1px solid #e2e8f0">
         <td style="padding:10px 12px">${esc(v.subrubro?.nombre || '-')}</td>
         <td style="padding:10px 12px;color:#64748b">${esc(v.rubro?.nombre || '-')}</td>
@@ -27,7 +29,8 @@ async function sendVencimientosEmail(to, vencimientos) {
         <td style="padding:10px 12px">${esc(v.fecha_vencimiento)}</td>
         <td style="padding:10px 12px">${estado}</td>
       </tr>`;
-  }).join('');
+    })
+    .join('');
 
   const html = `
     <div style="font-family:sans-serif;max-width:640px;margin:0 auto;color:#1e293b">
@@ -64,7 +67,9 @@ router.get('/', async (req, res, next) => {
   try {
     const cfg = await db.getConfig();
     res.json(cfg);
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.put('/', requireAdmin, audit('app_config'), async (req, res, next) => {
@@ -73,7 +78,9 @@ router.put('/', requireAdmin, audit('app_config'), async (req, res, next) => {
     const data = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
     const cfg = await db.updateConfig(data);
     res.json(cfg);
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /api/config/test-email — envía un email de prueba con los vencimientos actuales
@@ -86,7 +93,9 @@ router.post('/test-email', requireAdmin, async (req, res, next) => {
     if (vencimientos.length === 0) return res.status(200).json({ message: 'No hay vencimientos próximos para enviar' });
     await sendVencimientosEmail(cfg.email_alertas, vencimientos);
     res.json({ message: `Email enviado a ${cfg.email_alertas} con ${vencimientos.length} vencimiento${vencimientos.length !== 1 ? 's' : ''}` });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

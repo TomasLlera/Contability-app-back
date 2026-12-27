@@ -20,7 +20,19 @@ beforeEach(async () => {
   ]);
 });
 
-const HEADERS = ['Fecha', 'Tipo', 'Documento', 'Nro Doc Emisor', 'Razon Social', 'IVA 21', 'Neto Grav. 21%', 'Neto Gravado', 'Otros Atributos', 'Total IVA', 'Imp. Total'];
+const HEADERS = [
+  'Fecha',
+  'Tipo',
+  'Documento',
+  'Nro Doc Emisor',
+  'Razon Social',
+  'IVA 21',
+  'Neto Grav. 21%',
+  'Neto Gravado',
+  'Otros Atributos',
+  'Total IVA',
+  'Imp. Total',
+];
 
 // Construye un buffer .xlsx a partir de filas (arrays). `titleRows` agrega filas de título arriba del header.
 function buildXlsx(dataRows, { titleRows = 0, sheetName = 'Compras' } = {}) {
@@ -39,15 +51,12 @@ const FILA_MARZO_2 = ['18/03/2024', 'Factura B', 'CUIT', '30-222', 'OTRO SRL', '
 const FILA_ABRIL_1 = ['10/04/2024', 'Factura A', 'CUIT', '30-111', 'PROV S.A.', '4200', '20000', '20000', '', '4200', '24200'];
 
 const importExcel = (token, buffer, name = 'compras.xlsx', sheet) => {
-  let req = request(app).post('/api/iva/compras/import')
-    .set('Authorization', `Bearer ${token}`)
-    .attach('file', buffer, name);
+  let req = request(app).post('/api/iva/compras/import').set('Authorization', `Bearer ${token}`).attach('file', buffer, name);
   if (sheet) req = req.field('sheet', sheet);
   return req;
 };
 
 describe('IVA — Compras (import Excel)', () => {
-
   it('viewer no puede importar (403)', async () => {
     const res = await importExcel(viewerToken, buildXlsx([FILA_MARZO_1]));
     expect(res.status).toBe(403);
@@ -122,14 +131,19 @@ describe('IVA — Compras (import Excel)', () => {
 });
 
 describe('IVA — Percepción IVA e Ingresos Brutos', () => {
-  const crearCompra = (body) => request(app).post('/api/iva/compras')
-    .set('Authorization', `Bearer ${adminToken}`).send(body);
+  const crearCompra = body => request(app).post('/api/iva/compras').set('Authorization', `Bearer ${adminToken}`).send(body);
 
   it('carga manual guarda las percepciones sin tocar los totales del comprobante', async () => {
     const res = await crearCompra({
-      fecha: '15/06/2026', tipo: 'Factura A', razon_social: 'PROV S.A.',
-      neto_gravado: 100000, iva_21: 21000, total_iva: 21000, imp_total: 121000,
-      percepcion_iva: 5000, ingresos_brutos: 3000,
+      fecha: '15/06/2026',
+      tipo: 'Factura A',
+      razon_social: 'PROV S.A.',
+      neto_gravado: 100000,
+      iva_21: 21000,
+      total_iva: 21000,
+      imp_total: 121000,
+      percepcion_iva: 5000,
+      ingresos_brutos: 3000,
     });
     expect(res.status).toBe(200);
     const f = await IvaCompra.findById(res.body.id).lean();
@@ -177,7 +191,6 @@ describe('IVA — Percepción IVA e Ingresos Brutos', () => {
 });
 
 describe('IVA — Config de columnas', () => {
-
   it('devuelve las 13 columnas con sus defaults', async () => {
     const res = await request(app).get('/api/iva/config').set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
@@ -189,25 +202,25 @@ describe('IVA — Config de columnas', () => {
   });
 
   it('guarda overrides solo cuando difieren del default', async () => {
-    await request(app).put('/api/iva/config')
+    await request(app)
+      .put('/api/iva/config')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ mapping: { razon_social: 'Proveedor X', imp_total: 'Imp. Total' } });
     const cfg = await IvaConfig.findById('main').lean();
     expect(cfg.mapping.razon_social).toBe('Proveedor X'); // distinto del default → guardado
-    expect(cfg.mapping.imp_total).toBeUndefined();          // igual al default → no guardado
+    expect(cfg.mapping.imp_total).toBeUndefined(); // igual al default → no guardado
   });
 
   it('viewer no puede guardar config (403)', async () => {
-    const res = await request(app).put('/api/iva/config')
-      .set('Authorization', `Bearer ${viewerToken}`).send({ mapping: {} });
+    const res = await request(app).put('/api/iva/config').set('Authorization', `Bearer ${viewerToken}`).send({ mapping: {} });
     expect(res.status).toBe(403);
   });
 });
 
 describe('IVA — Ventas (carga manual)', () => {
-
   it('crea una venta y la agrupa por mes', async () => {
-    const res = await request(app).post('/api/iva/ventas')
+    const res = await request(app)
+      .post('/api/iva/ventas')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ fecha: '2024-03-20', total: 200000, concepto: 'Ventas marzo' });
     expect(res.status).toBe(200);
@@ -229,7 +242,6 @@ describe('IVA — Ventas (carga manual)', () => {
 });
 
 describe('IVA — Saldo mensual (resumen)', () => {
-
   it('calcula el saldo del mes y los totales', async () => {
     // Sin percepciones ni créditos, el saldo es (ventas - IVA compras).
     await importExcel(adminToken, buildXlsx([FILA_MARZO_1, FILA_MARZO_2, FILA_ABRIL_1]), 'todo.xlsx');
@@ -245,7 +257,7 @@ describe('IVA — Saldo mensual (resumen)', () => {
     expect(marzo.compras.total_iva).toBe(31500);
     expect(marzo.ventas).toBe(200000);
     expect(marzo.diferencia).toBe(168500); // ventas 200000 - IVA compras 31500
-    expect(abril.diferencia).toBe(10800);  // ventas 15000 - IVA compras 4200
+    expect(abril.diferencia).toBe(10800); // ventas 15000 - IVA compras 4200
     // Sin ajuste manual, el efectivo es el calculado y no hay marcas de ajuste.
     expect(marzo.diferencia_ajustada).toBeNull();
     expect(marzo.diferencia_calculada).toBe(168500);
@@ -259,22 +271,29 @@ describe('IVA — Saldo mensual (resumen)', () => {
   it('resta percepción de IVA y créditos fiscales, pero NO Ingresos Brutos', async () => {
     // Ventas 200000 − IVA compras 21000 − percep 5000 − créditos 10000 = 164000.
     // Los 3000 de IIBB se informan pero no tocan el saldo.
-    await request(app).post('/api/iva/compras').set('Authorization', `Bearer ${adminToken}`)
+    await request(app)
+      .post('/api/iva/compras')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ fecha: '05/03/2024', razon_social: 'A', total_iva: 21000, imp_total: 121000, percepcion_iva: 5000, ingresos_brutos: 3000 });
     await request(app).post('/api/iva/ventas').set('Authorization', `Bearer ${adminToken}`).send({ fecha: '2024-03-20', total: 200000 });
-    await request(app).post('/api/iva/creditos').set('Authorization', `Bearer ${adminToken}`).send({ fecha: '2024-03-25', monto: 10000, concepto: 'Saldo técnico' });
+    await request(app)
+      .post('/api/iva/creditos')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ fecha: '2024-03-25', monto: 10000, concepto: 'Saldo técnico' });
 
     const res = await request(app).get('/api/iva/resumen').set('Authorization', `Bearer ${adminToken}`);
     const marzo = res.body.meses.find(m => m.mes === '2024-03');
     expect(marzo.creditos_fiscales).toBe(10000);
     expect(marzo.creditos_items).toBe(1);
     expect(marzo.compras.ingresos_brutos).toBe(3000); // se informa...
-    expect(marzo.diferencia).toBe(164000);            // ...pero no resta
+    expect(marzo.diferencia).toBe(164000); // ...pero no resta
     expect(res.body.totales.creditos_fiscales).toBe(10000);
   });
 
   it('Ingresos Brutos no mueve el saldo aunque cambie', async () => {
-    await request(app).post('/api/iva/compras').set('Authorization', `Bearer ${adminToken}`)
+    await request(app)
+      .post('/api/iva/compras')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ fecha: '05/03/2024', razon_social: 'A', total_iva: 1000, imp_total: 6000, ingresos_brutos: 99999 });
     const res = await request(app).get('/api/iva/resumen').set('Authorization', `Bearer ${adminToken}`);
     const marzo = res.body.meses.find(m => m.mes === '2024-03');
@@ -305,7 +324,7 @@ describe('IVA — Saldo mensual (resumen)', () => {
 
     const res = await request(app).get('/api/iva/resumen').set('Authorization', `Bearer ${adminToken}`);
     const marzo = res.body.meses.find(m => m.mes === '2024-03');
-    expect(marzo.compras.imp_total).toBe(60500);          // 121000 - 60500
+    expect(marzo.compras.imp_total).toBe(60500); // 121000 - 60500
     expect(marzo.compras.facturas).toBe(121000);
     expect(marzo.compras.notas_credito).toBe(60500);
     expect(marzo.compras.por_tipo['Nota de Crédito A'].es_nc).toBe(true);
@@ -318,8 +337,8 @@ describe('IVA — Saldo mensual (resumen)', () => {
 });
 
 describe('IVA — Créditos fiscales', () => {
-  const auth = (req) => req.set('Authorization', `Bearer ${adminToken}`);
-  const crear = (body) => auth(request(app).post('/api/iva/creditos')).send(body);
+  const auth = req => req.set('Authorization', `Bearer ${adminToken}`);
+  const crear = body => auth(request(app).post('/api/iva/creditos')).send(body);
 
   it('crea un crédito y lo agrupa por mes', async () => {
     const res = await crear({ fecha: '2026-09-10', monto: 12500.5, concepto: 'Retención sufrida' });
@@ -337,8 +356,7 @@ describe('IVA — Créditos fiscales', () => {
   });
 
   it('viewer no puede cargar créditos (403)', async () => {
-    const res = await request(app).post('/api/iva/creditos')
-      .set('Authorization', `Bearer ${viewerToken}`).send({ fecha: '2026-09-10', monto: 100 });
+    const res = await request(app).post('/api/iva/creditos').set('Authorization', `Bearer ${viewerToken}`).send({ fecha: '2026-09-10', monto: 100 });
     expect(res.status).toBe(403);
   });
 
@@ -373,8 +391,8 @@ describe('IVA — Créditos fiscales', () => {
 });
 
 describe('IVA — Ajuste manual del saldo mensual', () => {
-  const auth = (req) => req.set('Authorization', `Bearer ${adminToken}`);
-  const mesDe = async (mes) => (await auth(request(app).get('/api/iva/resumen'))).body.meses.find(m => m.mes === mes);
+  const auth = req => req.set('Authorization', `Bearer ${adminToken}`);
+  const mesDe = async mes => (await auth(request(app).get('/api/iva/resumen'))).body.meses.find(m => m.mes === mes);
 
   const sembrarMarzo = async () => {
     await importExcel(adminToken, buildXlsx([FILA_MARZO_1]), 'm.xlsx'); // IVA compras 21000
@@ -391,10 +409,10 @@ describe('IVA — Ajuste manual del saldo mensual', () => {
     expect(res.body.anterior).toBe(29000);
 
     const marzo = await mesDe('2024-03');
-    expect(marzo.diferencia).toBe(12345.67);          // efectivo = ajustado
+    expect(marzo.diferencia).toBe(12345.67); // efectivo = ajustado
     expect(marzo.diferencia_ajustada).toBe(12345.67);
-    expect(marzo.diferencia_calculada).toBe(29000);   // el calculado se sigue exponiendo
-    expect(marzo.ajuste_base).toBe(29000);            // valor original al ajustar
+    expect(marzo.diferencia_calculada).toBe(29000); // el calculado se sigue exponiendo
+    expect(marzo.ajuste_base).toBe(29000); // valor original al ajustar
     expect(marzo.ajustada_por).toBe('admin');
     expect(marzo.ajustada_at).toBeTruthy();
   });
@@ -443,7 +461,7 @@ describe('IVA — Ajuste manual del saldo mensual', () => {
   });
 
   it('viewer no puede ajustar ni restaurar (403)', async () => {
-    const v = (req) => req.set('Authorization', `Bearer ${viewerToken}`);
+    const v = req => req.set('Authorization', `Bearer ${viewerToken}`);
     expect((await v(request(app).put('/api/iva/ajuste/2024-03')).send({ monto: 1 })).status).toBe(403);
     expect((await v(request(app).delete('/api/iva/ajuste/2024-03'))).status).toBe(403);
   });
@@ -475,13 +493,15 @@ describe('IVA — Ajuste manual del saldo mensual', () => {
 });
 
 describe('IVA — Export del cruce mensual', () => {
-
   it('exporta el cruce en Excel con datos cargados', async () => {
     await importExcel(adminToken, buildXlsx([FILA_MARZO_1, FILA_ABRIL_1]), 'todo.xlsx');
     await request(app).post('/api/iva/ventas').set('Authorization', `Bearer ${adminToken}`).send({ fecha: '2024-03-20', total: 200000 });
 
-    const res = await request(app).get('/api/iva/export-resumen')
-      .set('Authorization', `Bearer ${adminToken}`).buffer().parse((r, cb) => {
+    const res = await request(app)
+      .get('/api/iva/export-resumen')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .buffer()
+      .parse((r, cb) => {
         const chunks = [];
         r.on('data', c => chunks.push(c));
         r.on('end', () => cb(null, Buffer.concat(chunks)));
@@ -496,8 +516,11 @@ describe('IVA — Export del cruce mensual', () => {
     await importExcel(adminToken, buildXlsx([FILA_MARZO_1, FILA_ABRIL_1]), 'todo.xlsx');
     await request(app).post('/api/iva/ventas').set('Authorization', `Bearer ${adminToken}`).send({ fecha: '2024-03-20', total: 200000 });
 
-    const res = await request(app).get('/api/iva/export-resumen-pdf')
-      .set('Authorization', `Bearer ${adminToken}`).buffer().parse((r, cb) => {
+    const res = await request(app)
+      .get('/api/iva/export-resumen-pdf')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .buffer()
+      .parse((r, cb) => {
         const chunks = [];
         r.on('data', c => chunks.push(c));
         r.on('end', () => cb(null, Buffer.concat(chunks)));
@@ -511,9 +534,9 @@ describe('IVA — Export del cruce mensual', () => {
 });
 
 describe('IVA → Ventas es 100% carga manual', () => {
-  const auth = (req) => req.set('Authorization', `Bearer ${adminToken}`);
-  const crearTarjeta = (body) => auth(request(app).post('/api/registro/tarjetas')).send(body);
-  const crearVentaIva = (body) => auth(request(app).post('/api/iva/ventas')).send(body);
+  const auth = req => req.set('Authorization', `Bearer ${adminToken}`);
+  const crearTarjeta = body => auth(request(app).post('/api/registro/tarjetas')).send(body);
+  const crearVentaIva = body => auth(request(app).post('/api/iva/ventas')).send(body);
   const mesDe = (body, mes) => (body.meses || []).find(m => m.mes === mes);
 
   it('las cargas manuales del mes se suman entre sí', async () => {

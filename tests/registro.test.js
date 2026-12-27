@@ -20,10 +20,8 @@ beforeEach(async () => {
 
 const auth = (req, token = adminToken) => req.set('Authorization', `Bearer ${token}`);
 
-const crearVenta = (body, token = adminToken) =>
-  auth(request(app).post('/api/registro/ventas-sistema'), token).send(body);
-const crearTarjeta = (body, token = adminToken) =>
-  auth(request(app).post('/api/registro/tarjetas'), token).send(body);
+const crearVenta = (body, token = adminToken) => auth(request(app).post('/api/registro/ventas-sistema'), token).send(body);
+const crearTarjeta = (body, token = adminToken) => auth(request(app).post('/api/registro/tarjetas'), token).send(body);
 
 describe('Registro → Venta Sistema', () => {
   it('crea una venta y la agrupa por mes', async () => {
@@ -72,7 +70,7 @@ describe('Registro → Venta Sistema', () => {
   });
 
   it('separa ticket y facturado, y el IVA 21% sale SOLO del facturado', async () => {
-    await crearVenta({ tipo: 'ticket',    fecha: '2024-03-05', monto: 40000 });
+    await crearVenta({ tipo: 'ticket', fecha: '2024-03-05', monto: 40000 });
     await crearVenta({ tipo: 'facturado', fecha: '2024-03-05', monto: 100000 });
     await crearVenta({ tipo: 'facturado', fecha: '2024-03-20', monto: 50000 });
 
@@ -108,7 +106,7 @@ describe('Registro → Venta Sistema', () => {
 
   it('arma el resumen mensual: comparativa, serie diaria, quincenas y stats', async () => {
     await crearVenta({ fecha: '2024-02-10', monto: 1000 }); // mes anterior
-    await crearVenta({ fecha: '2024-03-03', monto: 500 });  // 1ª quincena
+    await crearVenta({ fecha: '2024-03-03', monto: 500 }); // 1ª quincena
     await crearVenta({ fecha: '2024-03-20', monto: 1500 }); // 2ª quincena
 
     const res = await auth(request(app).get('/api/registro/ventas-sistema/mes/2024-03'));
@@ -117,11 +115,11 @@ describe('Registro → Venta Sistema', () => {
     expect(b.total).toBe(2000);
     expect(b.mes_anterior).toMatchObject({ mes: '2024-02', total: 1000 });
     expect(b.comparativa).toEqual({ diferencia: 1000, porcentaje: 100 });
-    expect(b.serie).toHaveLength(31);             // marzo
-    expect(b.serie[2].total).toBe(500);           // día 3
+    expect(b.serie).toHaveLength(31); // marzo
+    expect(b.serie[2].total).toBe(500); // día 3
     expect(b.quincenas[0].total).toBe(500);
     expect(b.quincenas[1].total).toBe(1500);
-    expect(b.semanas[0].total).toBe(500);         // S1 = días 1-7
+    expect(b.semanas[0].total).toBe(500); // S1 = días 1-7
     expect(b.stats).toMatchObject({ dias_con_ventas: 2, promedio_diario: 1000 });
     expect(b.stats.maximo.dia).toBe(20);
     expect(b.stats.minimo.dia).toBe(3);
@@ -136,8 +134,7 @@ describe('Registro → Venta Sistema', () => {
   it('edita y elimina una venta', async () => {
     const { body: venta } = await crearVenta({ fecha: '2024-03-05', monto: 100 });
 
-    const upd = await auth(request(app).put(`/api/registro/ventas-sistema/${venta.id}`))
-      .send({ monto: 300, fecha: '2024-04-01' });
+    const upd = await auth(request(app).put(`/api/registro/ventas-sistema/${venta.id}`)).send({ monto: 300, fecha: '2024-04-01' });
     expect(upd.status).toBe(200);
     expect(upd.body).toMatchObject({ monto: 300, fecha: '2024-04-01', mes: '2024-04' });
 
@@ -201,7 +198,7 @@ describe('Registro → Tarjetas', () => {
   });
 
   it('el resumen mensual arma la serie apilada y compara contra el mes anterior', async () => {
-    await crearTarjeta({ tipo: 'qr', fecha: '2024-02-10', monto: 100 });     // mes anterior
+    await crearTarjeta({ tipo: 'qr', fecha: '2024-02-10', monto: 100 }); // mes anterior
     await crearTarjeta({ tipo: 'qr', fecha: '2024-03-02', monto: 300 });
     await crearTarjeta({ tipo: 'credito', fecha: '2024-03-02', monto: 200 });
 
@@ -219,8 +216,7 @@ describe('Registro → Tarjetas', () => {
   it('edita el tipo y el monto, y elimina la transacción', async () => {
     const { body: tx } = await crearTarjeta({ tipo: 'qr', fecha: '2024-03-05', monto: 100 });
 
-    const upd = await auth(request(app).put(`/api/registro/tarjetas/${tx.id}`))
-      .send({ tipo: 'prepaga', monto: 250 });
+    const upd = await auth(request(app).put(`/api/registro/tarjetas/${tx.id}`)).send({ tipo: 'prepaga', monto: 250 });
     expect(upd.status).toBe(200);
     expect(upd.body).toMatchObject({ tipo: 'prepaga', monto: 250 });
 
@@ -232,8 +228,8 @@ describe('Registro → Tarjetas', () => {
 describe('Comparativa mensual — Facturado vs Tarjetas', () => {
   // 50.000 QR + 30.000 débito + 60.000 crédito + 10.000 prepaga = 150.000.
   const cargarMesTarjetas = async () => {
-    await crearTarjeta({ tipo: 'qr',      fecha: '2026-07-03', monto: 50000 });
-    await crearTarjeta({ tipo: 'debito',  fecha: '2026-07-10', monto: 30000 });
+    await crearTarjeta({ tipo: 'qr', fecha: '2026-07-03', monto: 50000 });
+    await crearTarjeta({ tipo: 'debito', fecha: '2026-07-10', monto: 30000 });
     await crearTarjeta({ tipo: 'credito', fecha: '2026-07-17', monto: 60000 });
     await crearTarjeta({ tipo: 'prepaga', fecha: '2026-07-24', monto: 10000 });
   };
@@ -252,20 +248,28 @@ describe('Comparativa mensual — Facturado vs Tarjetas', () => {
   });
 
   it('alerta cuando tarjetas supera lo facturado (cobros sin facturar)', async () => {
-    await cargarMesTarjetas();                                                  // 150.000 por tarjeta
+    await cargarMesTarjetas(); // 150.000 por tarjeta
     await crearVenta({ tipo: 'facturado', fecha: '2026-07-05', monto: 120000 }); // 120.000 facturados
-    await crearVenta({ tipo: 'ticket',    fecha: '2026-07-05', monto: 90000 });  // fuera del cruce
+    await crearVenta({ tipo: 'ticket', fecha: '2026-07-05', monto: 90000 }); // fuera del cruce
 
     const res = await auth(request(app).get('/api/registro/comparativa-ventas/2026-07'));
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
-      mes: '2026-07', anio: 2026,
-      total_facturado: 120000, total_tarjetas: 150000,
-      diferencia: 30000, alerta: true, estado: 'faltan_en_sistema',
+      mes: '2026-07',
+      anio: 2026,
+      total_facturado: 120000,
+      total_tarjetas: 150000,
+      diferencia: 30000,
+      alerta: true,
+      estado: 'faltan_en_sistema',
     });
     // El ticket NO entra en la comparación, pero se informa aparte junto al total.
     expect(res.body.venta_sistema).toMatchObject({
-      total: 210000, total_ticket: 90000, total_facturado: 120000, iva_21: 25200, cantidad: 2,
+      total: 210000,
+      total_ticket: 90000,
+      total_facturado: 120000,
+      iva_21: 25200,
+      cantidad: 2,
     });
     expect(res.body.tarjetas).toMatchObject({ total: 150000, transacciones: 4 });
     // Porcentaje sobre el mayor de los dos: 30.000 / 150.000 = 20%.
@@ -309,9 +313,9 @@ describe('Comparativa mensual — Facturado vs Tarjetas', () => {
 
   it('desglosa la diferencia por día, con el ticket como columna informativa', async () => {
     await crearTarjeta({ tipo: 'qr', fecha: '2026-07-03', monto: 50000 });
-    await crearVenta({ tipo: 'facturado', fecha: '2026-07-03', monto: 50000 });  // ese día cierra
-    await crearTarjeta({ tipo: 'debito', fecha: '2026-07-10', monto: 30000 });   // este no
-    await crearVenta({ tipo: 'ticket', fecha: '2026-07-10', monto: 30000 });     // cargado como ticket
+    await crearVenta({ tipo: 'facturado', fecha: '2026-07-03', monto: 50000 }); // ese día cierra
+    await crearTarjeta({ tipo: 'debito', fecha: '2026-07-10', monto: 30000 }); // este no
+    await crearVenta({ tipo: 'ticket', fecha: '2026-07-10', monto: 30000 }); // cargado como ticket
 
     const { body } = await auth(request(app).get('/api/registro/comparativa-ventas/2026-07'));
     expect(body.por_dia).toHaveLength(31);

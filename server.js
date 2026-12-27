@@ -23,7 +23,9 @@ app.set('trust proxy', 1);
 app.use(helmet());
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
-  .split(',').map(s => s.trim()).filter(Boolean);
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
 const corsOptions = allowedOrigins.length
   ? {
       origin(origin, cb) {
@@ -104,7 +106,14 @@ async function start() {
     try {
       const { Movimiento, CajaMovimiento, MovimientoSumatoria, ConceptoSumatoria, Banco, MovimientoBanco, migrarIndicesCaja } = require('./models');
       if (await migrarIndicesCaja()) logger.info('Índice único viejo de caja (movimiento_id_1) reemplazado');
-      await Promise.all([Movimiento.createIndexes(), CajaMovimiento.createIndexes(), MovimientoSumatoria.createIndexes(), ConceptoSumatoria.createIndexes(), Banco.createIndexes(), MovimientoBanco.createIndexes()]);
+      await Promise.all([
+        Movimiento.createIndexes(),
+        CajaMovimiento.createIndexes(),
+        MovimientoSumatoria.createIndexes(),
+        ConceptoSumatoria.createIndexes(),
+        Banco.createIndexes(),
+        MovimientoBanco.createIndexes(),
+      ]);
     } catch (err) {
       logger.warn({ err: err.message }, 'No se pudieron crear todos los índices');
     }
@@ -116,7 +125,7 @@ async function start() {
     }
     const server = app.listen(PORT, () => logger.info(`Backend corriendo en http://localhost:${PORT}`));
 
-    const shutdown = async (signal) => {
+    const shutdown = async signal => {
       logger.info({ signal }, 'Cerrando servidor');
       server.close(() => mongoose.connection.close(false).then(() => process.exit(0)));
       setTimeout(() => process.exit(1), 10000).unref();

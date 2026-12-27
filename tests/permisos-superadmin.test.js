@@ -16,11 +16,11 @@ async function mkUser(usuario, role) {
   return { id, token: jwt.sign(payloadToken(u.toObject()), process.env.JWT_SECRET, { expiresIn: '7d' }) };
 }
 
-const como = (quien) => ({
-  get: (url) => request(app).get(url).set('Authorization', `Bearer ${quien.token}`),
+const como = quien => ({
+  get: url => request(app).get(url).set('Authorization', `Bearer ${quien.token}`),
   post: (url, body) => request(app).post(url).set('Authorization', `Bearer ${quien.token}`).send(body),
   put: (url, body) => request(app).put(url).set('Authorization', `Bearer ${quien.token}`).send(body),
-  del: (url) => request(app).delete(url).set('Authorization', `Bearer ${quien.token}`),
+  del: url => request(app).delete(url).set('Authorization', `Bearer ${quien.token}`),
 });
 
 beforeEach(async () => {

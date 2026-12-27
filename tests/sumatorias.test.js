@@ -3,9 +3,7 @@ const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const AdmZip = require('adm-zip');
 const app = require('../server');
-const {
-  User, Counter, Local, Rubro, Subrubro, CajaMovimiento, MovimientoSumatoria, ConceptoSumatoria, Audit,
-} = require('../models');
+const { User, Counter, Local, Rubro, Subrubro, CajaMovimiento, MovimientoSumatoria, ConceptoSumatoria, Audit } = require('../models');
 const { hoyLocal, sumarDias } = require('../utils/tz');
 
 setupTestDb();
@@ -34,11 +32,7 @@ async function bootstrap() {
   const res = await auth(request(app).post(`/api/subrubros/${rubroId}`)).send({
     nombre: 'Retiro Antonela',
     tipo_subrubro: 'sumatoria',
-    conceptos: [
-      { nombre: 'Retiro mercadería', mostrar_en_caja: false },
-      { nombre: 'Retiro efectivo' },
-      { nombre: 'Retiro transferencia' },
-    ],
+    conceptos: [{ nombre: 'Retiro mercadería', mostrar_en_caja: false }, { nombre: 'Retiro efectivo' }, { nombre: 'Retiro transferencia' }],
   });
   expect(res.status).toBe(200);
   subId = res.body.id;
@@ -50,13 +44,11 @@ async function bootstrap() {
 }
 
 const cargar = (body, sid = subId) => auth(request(app).post(`/api/sumatorias/${sid}/movimientos`)).send(body);
-const cajaDia = async (fecha) => (await auth(request(app).get(`/api/caja/dia?fecha=${fecha}`))).body;
+const cajaDia = async fecha => (await auth(request(app).get(`/api/caja/dia?fecha=${fecha}`))).body;
 
 // Disponible en efectivo/transferencia de un día con el mismo criterio que la Caja
 // del Día (frontend): solo los gastos con confirmado !== false descuentan.
-const gastosDe = (movs, metodo) => movs
-  .filter(m => m.tipo === 'gasto' && m.metodo === metodo && m.confirmado !== false)
-  .reduce((s, m) => s + m.monto, 0);
+const gastosDe = (movs, metodo) => movs.filter(m => m.tipo === 'gasto' && m.metodo === metodo && m.confirmado !== false).reduce((s, m) => s + m.monto, 0);
 
 describe('subrubro tipo SUMATORIA', () => {
   beforeEach(bootstrap);
@@ -91,7 +83,15 @@ describe('subrubro tipo SUMATORIA', () => {
 
       const dia = await cajaDia(hoy());
       const item = dia.movs.find(m => m.sumatoria_mov_id === r.body.id);
-      expect(item).toMatchObject({ tipo: 'gasto', metodo: 'efectivo', monto: 1500, confirmado: null, origen: 'sumatoria', subrubro_id: subId, es_especial: true });
+      expect(item).toMatchObject({
+        tipo: 'gasto',
+        metodo: 'efectivo',
+        monto: 1500,
+        confirmado: null,
+        origen: 'sumatoria',
+        subrubro_id: subId,
+        es_especial: true,
+      });
       expect(item.concepto).toBe('Retiro Antonela — Retiro efectivo');
       expect(item.sumatoria).toMatchObject({ concepto_nombre: 'Retiro efectivo', descripcion: 'para el fin de semana' });
       expect(gastosDe(dia.movs, 'efectivo')).toBe(1500);
@@ -241,9 +241,9 @@ describe('subrubro tipo SUMATORIA', () => {
       await cargar({ concepto_id: cEfvo.id, fecha: '2026-02-28', monto: 25.5, origen: 'subrubro' });
     });
 
-    const resumen = async (q) => (await auth(request(app).get(`/api/sumatorias/${subId}/resumen?${q}`))).body;
-    const lista = async (q) => (await auth(request(app).get(`/api/sumatorias/${subId}/movimientos?${q}`))).body;
-    const suma = (arr) => Math.round(arr.reduce((s, m) => s + m.monto, 0) * 100) / 100;
+    const resumen = async q => (await auth(request(app).get(`/api/sumatorias/${subId}/resumen?${q}`))).body;
+    const lista = async q => (await auth(request(app).get(`/api/sumatorias/${subId}/movimientos?${q}`))).body;
+    const suma = arr => Math.round(arr.reduce((s, m) => s + m.monto, 0) * 100) / 100;
 
     it('por mes: total, tabla y vista por mes coinciden', async () => {
       const r = await resumen('mes=2026-02');
@@ -296,10 +296,13 @@ describe('subrubro tipo SUMATORIA', () => {
 
   describe('resumen general', () => {
     it('agrupa conceptos por nombre (sin mayúsculas, acentos ni espacios) y coincide con cada subrubro', async () => {
-      const otro = (await auth(request(app).post(`/api/subrubros/${rubroId}`)).send({
-        nombre: 'Retiro Juan', tipo_subrubro: 'sumatoria',
-        conceptos: [{ nombre: '  retiro   EFECTIVO ' }, { nombre: 'Retiro mercaderia', mostrar_en_caja: false }],
-      })).body;
+      const otro = (
+        await auth(request(app).post(`/api/subrubros/${rubroId}`)).send({
+          nombre: 'Retiro Juan',
+          tipo_subrubro: 'sumatoria',
+          conceptos: [{ nombre: '  retiro   EFECTIVO ' }, { nombre: 'Retiro mercaderia', mostrar_en_caja: false }],
+        })
+      ).body;
       const [jEfvo, jMerc] = (await auth(request(app).get(`/api/sumatorias/${otro.id}/conceptos`))).body;
 
       await cargar({ concepto_id: cEfvo.id, fecha: '2026-03-01', monto: 100, origen: 'caja', metodo: 'efectivo' });
@@ -365,7 +368,9 @@ describe('subrubro tipo SUMATORIA', () => {
       expect((await cargar({ concepto_id: cEfvo.id, fecha: sumarDias(hoy(), 1), monto: 5, origen: 'subrubro' })).status).toBe(400);
       expect((await cargar({ concepto_id: cEfvo.id, fecha: hoy(), monto: 0, origen: 'subrubro' })).status).toBe(400);
       expect((await cargar({ concepto_id: cEfvo.id, fecha: hoy(), monto: 5, origen: 'otro' })).status).toBe(400);
-      const otro = (await auth(request(app).post(`/api/subrubros/${rubroId}`)).send({ nombre: 'Otro', tipo_subrubro: 'sumatoria', conceptos: [{ nombre: 'X' }] })).body;
+      const otro = (
+        await auth(request(app).post(`/api/subrubros/${rubroId}`)).send({ nombre: 'Otro', tipo_subrubro: 'sumatoria', conceptos: [{ nombre: 'X' }] })
+      ).body;
       const [cx] = (await auth(request(app).get(`/api/sumatorias/${otro.id}/conceptos`))).body;
       expect((await cargar({ concepto_id: cx.id, fecha: hoy(), monto: 5, origen: 'subrubro' })).status).toBe(400);
     });
@@ -384,7 +389,14 @@ describe('subrubro tipo SUMATORIA', () => {
     it('un subrubro sumatoria no admite facturas/pagos ni gastos de Caja vinculados', async () => {
       const mov = await auth(request(app).post(`/api/movimientos/${subId}`)).send({ tipo: 'factura', monto: 100, fecha: hoy() });
       expect(mov.status).toBe(400);
-      const caja = await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'x', monto: 10, metodo: 'efectivo', subrubro_id: subId });
+      const caja = await auth(request(app).post('/api/caja')).send({
+        fecha: hoy(),
+        tipo: 'gasto',
+        concepto: 'x',
+        monto: 10,
+        metodo: 'efectivo',
+        subrubro_id: subId,
+      });
       expect(caja.status).toBe(400);
     });
 
@@ -421,7 +433,12 @@ describe('subrubro tipo SUMATORIA', () => {
       await cargar({ concepto_id: cEfvo.id, fecha: hoy(), monto: 5, origen: 'caja', metodo: 'efectivo' });
       await cargar({ concepto_id: cMerc.id, fecha: hoy(), monto: 7, origen: 'subrubro' });
       const res = await auth(request(app).get('/api/backup/export'), superToken)
-        .buffer(true).parse((r, cb) => { const chunks = []; r.on('data', c => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); });
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks = [];
+          r.on('data', c => chunks.push(c));
+          r.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
       expect(res.status).toBe(200);
       const zip = new AdmZip(res.body);
       const movs = JSON.parse(zip.getEntry('sumatoria_movimientos.json').getData().toString('utf8'));

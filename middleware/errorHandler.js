@@ -1,5 +1,4 @@
-const asyncHandler = fn => (req, res, next) =>
-  Promise.resolve(fn(req, res, next)).catch(next);
+const asyncHandler = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 function errorHandler(err, req, res, next) {
   // Archivo subido por encima del límite de multer.

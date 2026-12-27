@@ -12,7 +12,7 @@ let adminToken, rubroId, subConDesc, subSinDesc;
 const { hoyLocal, sumarDias } = require('../utils/tz');
 // Hoy en Argentina (como el backend): con UTC, después de las 21 era mañana.
 const hoy = () => hoyLocal();
-const addDias = (n) => sumarDias(hoyLocal(), n);
+const addDias = n => sumarDias(hoyLocal(), n);
 
 async function bootstrap() {
   const ah = await bcrypt.hash('admin123', 4);
@@ -31,23 +31,28 @@ async function bootstrap() {
   await Subrubro.create({ _id: subSinDesc, rubro_id: rubroId, nombre: 'Proveedor ABC', monto_base: 0 });
 }
 
-const auth = (req) => req.set('Authorization', `Bearer ${adminToken}`);
+const auth = req => req.set('Authorization', `Bearer ${adminToken}`);
 
 // Crea una factura en el subrubro y su ítem de caja pendiente enlazado.
 async function facturaConItemCaja(subId, monto) {
-  const fac = await auth(request(app).post(`/api/movimientos/${subId}`))
-    .send({ monto, fecha: hoy(), tipo: 'factura' });
+  const fac = await auth(request(app).post(`/api/movimientos/${subId}`)).send({ monto, fecha: hoy(), tipo: 'factura' });
   const cajaId = await Counter.next('caja');
   await CajaMovimiento.create({
-    _id: cajaId, fecha: hoy(), tipo: 'gasto', concepto: 'Proveedor',
-    monto, metodo: 'efectivo', subrubro_id: subId, movimiento_id: fac.body.id,
-    confirmado: false, auto_sync: true,
+    _id: cajaId,
+    fecha: hoy(),
+    tipo: 'gasto',
+    concepto: 'Proveedor',
+    monto,
+    metodo: 'efectivo',
+    subrubro_id: subId,
+    movimiento_id: fac.body.id,
+    confirmado: false,
+    auto_sync: true,
   });
   return { facturaId: fac.body.id, cajaId };
 }
 
-const saldoDe = async (subId, facturaId) =>
-  computeSaldosFacturas(await Movimiento.find({ subrubro_id: subId }).lean()).get(facturaId);
+const saldoDe = async (subId, facturaId) => computeSaldosFacturas(await Movimiento.find({ subrubro_id: subId }).lean()).get(facturaId);
 
 describe('descuento por pago', () => {
   beforeEach(bootstrap);
@@ -129,7 +134,7 @@ describe('descuento por pago', () => {
 
     const item = await CajaMovimiento.findById(cajaId).lean();
     expect(item.confirmado).toBe(false);
-    expect(item.monto).toBe(10000);      // vuelve al bruto, no queda en el neto
+    expect(item.monto).toBe(10000); // vuelve al bruto, no queda en el neto
     expect(item.descuento).toBe(0);
     expect(await saldoDe(subConDesc, facturaId)).toBeCloseTo(10000, 2);
   });
@@ -152,7 +157,7 @@ describe('descuento por pago', () => {
     await auth(request(app).post(`/api/caja/${cajaId}/confirmar`)).send({ descuento_pct: 7 });
 
     const item = await CajaMovimiento.findById(cajaId).lean();
-    expect(item.descuento).toBe(700);        // 7% de 10.000
+    expect(item.descuento).toBe(700); // 7% de 10.000
     expect(item.descuento_pct).toBe(7);
     expect(item.monto).toBe(9300);
     expect(await saldoDe(subConDesc, facturaId)).toBeCloseTo(0, 2);
@@ -163,7 +168,7 @@ describe('descuento por pago', () => {
     await auth(request(app).post(`/api/caja/${cajaId}/confirmar`)).send({ descuento_pct: 7 });
 
     const item = await CajaMovimiento.findById(cajaId).lean();
-    expect(item.descuento).toBe(11834.09);   // 169058.38 × 0.07 = 11834.0866 → 11834.09
+    expect(item.descuento).toBe(11834.09); // 169058.38 × 0.07 = 11834.0866 → 11834.09
     expect(item.monto).toBeCloseTo(157224.29, 2);
     expect(await saldoDe(subConDesc, facturaId)).toBeCloseTo(0, 2);
   });
@@ -186,10 +191,10 @@ describe('descuento por pago', () => {
     const res = await auth(request(app).get('/api/caja/descuentos'));
     expect(res.status).toBe(200);
     expect(res.body.count).toBe(2);
-    expect(res.body.total).toBeCloseTo(2500, 2);       // 500 + 2000
+    expect(res.body.total).toBeCloseTo(2500, 2); // 500 + 2000
     expect(res.body.total_bruto).toBeCloseTo(30000, 2);
     expect(res.body.por_subrubro).toHaveLength(2);
-    expect(res.body.por_subrubro[0].total).toBeCloseTo(2000, 2);  // ordenado desc
+    expect(res.body.por_subrubro[0].total).toBeCloseTo(2000, 2); // ordenado desc
     expect(res.body.items[0].subrubro_nombre).toBeTruthy();
 
     // Filtrado por subrubro
@@ -232,13 +237,20 @@ describe('descuento por pago', () => {
     });
 
     it('la NC no genera ítem de caja ni se re-sincroniza al día siguiente', async () => {
-      await CajaConfig.findByIdAndUpdate('main',
+      await CajaConfig.findByIdAndUpdate(
+        'main',
         { $set: { rubros_sync: [rubroId], dias_anticipacion_caja: 5, empleados: [], proveedores: [] } },
-        { upsert: true });
+        { upsert: true }
+      );
 
       // Con método cargado: el ítem de caja lo hereda y se puede confirmar.
-      const fac = await auth(request(app).post(`/api/movimientos/${subConDesc}`))
-        .send({ monto: 10000, fecha: hoy(), tipo: 'factura', fecha_vencimiento: hoy(), metodo_pago: 'efectivo' });
+      const fac = await auth(request(app).post(`/api/movimientos/${subConDesc}`)).send({
+        monto: 10000,
+        fecha: hoy(),
+        tipo: 'factura',
+        fecha_vencimiento: hoy(),
+        metodo_pago: 'efectivo',
+      });
       await auth(request(app).post(`/api/caja/auto-sync?fecha=${hoy()}`));
       const item = await CajaMovimiento.findOne({ movimiento_id: fac.body.id }).lean();
 

@@ -32,14 +32,16 @@ describe('Movimientos CRUD', () => {
   beforeEach(bootstrap);
 
   it('viewer no puede crear movimientos (403)', async () => {
-    const res = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const res = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${viewerToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura' });
     expect(res.status).toBe(403);
   });
 
   it('admin crea factura y queda como no pagada', async () => {
-    const res = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const res = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura' });
     expect(res.status).toBe(200);
@@ -48,10 +50,12 @@ describe('Movimientos CRUD', () => {
   });
 
   it('un pago libre que cubre la factura la marca pagada', async () => {
-    await request(app).post(`/api/movimientos/${subrubroId}`)
+    await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura' });
-    await request(app).post(`/api/movimientos/${subrubroId}`)
+    await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ pago: 100, fecha: '2025-01-02', tipo: 'pago' });
 
@@ -60,10 +64,12 @@ describe('Movimientos CRUD', () => {
   });
 
   it('pago insuficiente NO marca la factura pagada', async () => {
-    await request(app).post(`/api/movimientos/${subrubroId}`)
+    await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura' });
-    await request(app).post(`/api/movimientos/${subrubroId}`)
+    await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ pago: 50, fecha: '2025-01-02', tipo: 'pago' });
 
@@ -72,7 +78,8 @@ describe('Movimientos CRUD', () => {
   });
 
   it('crear movimiento queda registrado en audit', async () => {
-    await request(app).post(`/api/movimientos/${subrubroId}`)
+    await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura' });
 
@@ -83,7 +90,8 @@ describe('Movimientos CRUD', () => {
 
   it('no permite crear movimiento con fecha futura', async () => {
     const futuro = new Date(Date.now() + 86400000 * 30).toISOString().split('T')[0];
-    const res = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const res = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: futuro, tipo: 'factura' });
     expect(res.status).toBeGreaterThanOrEqual(400);
@@ -99,7 +107,8 @@ describe('Audit endpoint', () => {
   });
 
   it('admin recibe lista paginada', async () => {
-    await request(app).post(`/api/movimientos/${subrubroId}`)
+    await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura' });
 

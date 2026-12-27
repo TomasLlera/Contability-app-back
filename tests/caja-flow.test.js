@@ -44,44 +44,57 @@ describe('Flujo caja: crear factura → autoSync → confirmar pago', () => {
     const venc = addDays(hoy, 21);
 
     // 1. Crear factura en subrubro con vencimiento a 21 días
-    const fact = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const fact = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1000, fecha: hoy, tipo: 'factura', fecha_vencimiento: venc });
     expect(fact.status).toBe(200);
     const facturaId = fact.body.id;
-    console.log('Factura creada:', { id: facturaId, monto: fact.body.monto, fecha: fact.body.fecha, venc: fact.body.fecha_vencimiento, pagado: fact.body.pagado });
+    console.log('Factura creada:', {
+      id: facturaId,
+      monto: fact.body.monto,
+      fecha: fact.body.fecha,
+      venc: fact.body.fecha_vencimiento,
+      pagado: fact.body.pagado,
+    });
 
     // 2. autoSync para el día del vencimiento
-    const sync = await request(app).post('/api/caja/auto-sync')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .query({ fecha: venc });
+    const sync = await request(app).post('/api/caja/auto-sync').set('Authorization', `Bearer ${adminToken}`).query({ fecha: venc });
     expect(sync.status).toBe(200);
     console.log('autoSync resultado:', sync.body);
 
     // 3. Traer caja items del día del venc
-    const cajaItems = await request(app).get('/api/caja')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .query({ fecha: venc });
+    const cajaItems = await request(app).get('/api/caja').set('Authorization', `Bearer ${adminToken}`).query({ fecha: venc });
     const gasto = cajaItems.body.find(c => c.movimiento_id === facturaId);
     expect(gasto).toBeTruthy();
-    console.log('Gasto auto-sync en caja:', { id: gasto.id, fecha: gasto.fecha, monto: gasto.monto, metodo: gasto.metodo, subrubro_id: gasto.subrubro_id, movimiento_id: gasto.movimiento_id, confirmado: gasto.confirmado });
+    console.log('Gasto auto-sync en caja:', {
+      id: gasto.id,
+      fecha: gasto.fecha,
+      monto: gasto.monto,
+      metodo: gasto.metodo,
+      subrubro_id: gasto.subrubro_id,
+      movimiento_id: gasto.movimiento_id,
+      confirmado: gasto.confirmado,
+    });
 
     // 4. Simular el flujo de handleConfirmarGasto del frontend:
     //    primero update caja (metodo + confirmado + fecha cap a hoy)
     //    después crear el pago en el subrubro
     const fechaConfirm = hoy; // cap a hoy porque venc es futuro
-    await request(app).put(`/api/caja/${gasto.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ metodo: 'efectivo' });
+    await request(app).put(`/api/caja/${gasto.id}`).set('Authorization', `Bearer ${adminToken}`).send({ metodo: 'efectivo' });
     // Confirmar es una sola operación del backend (crea el pago en el subrubro).
     // Confirmar con un PUT de `confirmado` ya no se permite (desincronizaba Caja y
     // subrubro).
-    const conf = await request(app).post(`/api/caja/${gasto.id}/confirmar`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ fecha: fechaConfirm });
+    const conf = await request(app).post(`/api/caja/${gasto.id}/confirmar`).set('Authorization', `Bearer ${adminToken}`).send({ fecha: fechaConfirm });
     expect(conf.status).toBe(200);
     const pago = { body: await Movimiento.findById(conf.body.pago_mov_id).lean() };
-    console.log('Pago creado:', { id: pago.body._id, pago: pago.body.pago, fecha: pago.body.fecha, metodo_pago: pago.body.metodo_pago, caja_mov_id: pago.body.caja_mov_id });
+    console.log('Pago creado:', {
+      id: pago.body._id,
+      pago: pago.body.pago,
+      fecha: pago.body.fecha,
+      metodo_pago: pago.body.metodo_pago,
+      caja_mov_id: pago.body.caja_mov_id,
+    });
 
     // 5. Verificar estado final
     const factDespues = await Movimiento.findById(facturaId).lean();
@@ -91,11 +104,13 @@ describe('Flujo caja: crear factura → autoSync → confirmar pago', () => {
     console.log('Factura sigue existiendo?', !!factDespues);
     console.log('Factura pagada?', factDespues?.pagado);
     console.log('Movimientos totales en subrubro:', todosMovs.length);
-    todosMovs.forEach(m => console.log('  ', { id: m._id, tipo: m.tipo, monto: m.monto, pago: m.pago, fecha: m.fecha, pagado: m.pagado, metodo_pago: m.metodo_pago }));
+    todosMovs.forEach(m =>
+      console.log('  ', { id: m._id, tipo: m.tipo, monto: m.monto, pago: m.pago, fecha: m.fecha, pagado: m.pagado, metodo_pago: m.metodo_pago })
+    );
 
-    expect(factDespues).toBeTruthy();           // la factura sigue ahí
-    expect(factDespues.pagado).toBe(true);      // FIFO la marcó como pagada
-    expect(todosMovs).toHaveLength(2);          // factura + pago
+    expect(factDespues).toBeTruthy(); // la factura sigue ahí
+    expect(factDespues.pagado).toBe(true); // FIFO la marcó como pagada
+    expect(todosMovs).toHaveLength(2); // factura + pago
     expect(todosMovs.find(m => m.tipo === 'pago').pago).toBe(1000);
     expect(todosMovs.find(m => m.tipo === 'pago').metodo_pago).toBe('efectivo');
   });
@@ -105,16 +120,15 @@ describe('Reconciliación auto-sync: cambios en la factura se reflejan en caja',
   beforeEach(bootstrap);
 
   async function syncEl(fecha) {
-    return request(app).post('/api/caja/auto-sync')
-      .set('Authorization', `Bearer ${adminToken}`).query({ fecha });
+    return request(app).post('/api/caja/auto-sync').set('Authorization', `Bearer ${adminToken}`).query({ fecha });
   }
   async function cajaDe(fecha) {
-    const r = await request(app).get('/api/caja')
-      .set('Authorization', `Bearer ${adminToken}`).query({ fecha });
+    const r = await request(app).get('/api/caja').set('Authorization', `Bearer ${adminToken}`).query({ fecha });
     return r.body;
   }
   async function crearFactura(monto, fecha, venc) {
-    const r = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const r = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto, fecha, tipo: 'factura', fecha_vencimiento: venc });
     return r.body.id;
@@ -130,7 +144,8 @@ describe('Reconciliación auto-sync: cambios en la factura se reflejan en caja',
     expect(gasto.monto).toBe(1000);
 
     // Editar el monto de la factura
-    await request(app).put(`/api/movimientos/${facturaId}`)
+    await request(app)
+      .put(`/api/movimientos/${facturaId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1500, fecha: hoy, tipo: 'factura', fecha_vencimiento: venc });
 
@@ -149,8 +164,7 @@ describe('Reconciliación auto-sync: cambios en la factura se reflejan en caja',
     expect((await cajaDe(venc)).some(c => c.movimiento_id === facturaId)).toBe(true);
 
     // Borrar la factura → cleanup inmediato en deleteMovimiento
-    await request(app).delete(`/api/movimientos/${facturaId}`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    await request(app).delete(`/api/movimientos/${facturaId}`).set('Authorization', `Bearer ${adminToken}`);
 
     expect((await cajaDe(venc)).some(c => c.movimiento_id === facturaId)).toBe(false);
     expect(await CajaMovimiento.countDocuments({ movimiento_id: facturaId })).toBe(0);
@@ -165,7 +179,8 @@ describe('Reconciliación auto-sync: cambios en la factura se reflejan en caja',
     expect((await cajaDe(venc)).some(c => c.movimiento_id === facturaId)).toBe(true);
 
     // Pago directo en el subrubro (no desde caja) que salda la factura
-    await request(app).post(`/api/movimientos/${subrubroId}`)
+    await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', pago: 500, fecha: hoy, metodo_pago: 'efectivo' });
 
@@ -179,19 +194,18 @@ describe('Método de pago: sincronización subrubro ↔ Caja del Día', () => {
   beforeEach(bootstrap);
 
   async function syncEl(fecha) {
-    return request(app).post('/api/caja/auto-sync')
-      .set('Authorization', `Bearer ${adminToken}`).query({ fecha });
+    return request(app).post('/api/caja/auto-sync').set('Authorization', `Bearer ${adminToken}`).query({ fecha });
   }
   async function cajaDe(fecha) {
-    const r = await request(app).get('/api/caja')
-      .set('Authorization', `Bearer ${adminToken}`).query({ fecha });
+    const r = await request(app).get('/api/caja').set('Authorization', `Bearer ${adminToken}`).query({ fecha });
     return r.body;
   }
 
   it('el método cargado en la factura viaja al ítem de Caja al vencer', async () => {
     const hoy = hoyLocal();
     const venc = addDays(hoy, 5);
-    const fact = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const fact = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1000, fecha: hoy, tipo: 'factura', fecha_vencimiento: venc, metodo_pago: 'transferencia' });
     const facturaId = fact.body.id;
@@ -204,7 +218,8 @@ describe('Método de pago: sincronización subrubro ↔ Caja del Día', () => {
   it('factura sin método → ítem de Caja sin definir (null)', async () => {
     const hoy = hoyLocal();
     const venc = addDays(hoy, 5);
-    const fact = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const fact = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1000, fecha: hoy, tipo: 'factura', fecha_vencimiento: venc });
     const facturaId = fact.body.id;
@@ -217,13 +232,15 @@ describe('Método de pago: sincronización subrubro ↔ Caja del Día', () => {
   it('cambiar el método en la factura se refleja en el ítem de Caja al reconciliar', async () => {
     const hoy = hoyLocal();
     const venc = addDays(hoy, 5);
-    const fact = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const fact = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1000, fecha: hoy, tipo: 'factura', fecha_vencimiento: venc, metodo_pago: 'efectivo' });
     const facturaId = fact.body.id;
     await syncEl(venc);
 
-    await request(app).put(`/api/movimientos/${facturaId}`)
+    await request(app)
+      .put(`/api/movimientos/${facturaId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1000, fecha: hoy, tipo: 'factura', fecha_vencimiento: venc, metodo_pago: 'transferencia' });
     await syncEl(venc);
@@ -234,16 +251,15 @@ describe('Método de pago: sincronización subrubro ↔ Caja del Día', () => {
   it('poner el método en la Caja lo escribe de vuelta en la factura (Caja → subrubro)', async () => {
     const hoy = hoyLocal();
     const venc = addDays(hoy, 5);
-    const fact = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const fact = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 1000, fecha: hoy, tipo: 'factura', fecha_vencimiento: venc });
     const facturaId = fact.body.id;
     await syncEl(venc);
     const gasto = (await cajaDe(venc)).find(c => c.movimiento_id === facturaId);
 
-    await request(app).put(`/api/caja/${gasto.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ metodo: 'transferencia' });
+    await request(app).put(`/api/caja/${gasto.id}`).set('Authorization', `Bearer ${adminToken}`).send({ metodo: 'transferencia' });
 
     const fresh = await Movimiento.findById(facturaId).lean();
     expect(fresh.metodo_pago).toBe('transferencia');
@@ -254,14 +270,14 @@ describe('Sincronización Subrubro → Caja: un pago en el subrubro aparece en l
   beforeEach(bootstrap);
 
   async function cajaDe(fecha) {
-    const r = await request(app).get('/api/caja')
-      .set('Authorization', `Bearer ${adminToken}`).query({ fecha });
+    const r = await request(app).get('/api/caja').set('Authorization', `Bearer ${adminToken}`).query({ fecha });
     return r.body;
   }
 
   it('un pago suelto registrado en el subrubro crea un gasto confirmado en la Caja del mismo día', async () => {
     const hoy = hoyLocal();
-    const pago = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const pago = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', pago: 700, fecha: hoy, metodo_pago: 'efectivo' });
     expect(pago.status).toBe(200);
@@ -279,10 +295,12 @@ describe('Sincronización Subrubro → Caja: un pago en el subrubro aparece en l
 
   it('un pago vinculado a una factura también aparece en la Caja', async () => {
     const hoy = hoyLocal();
-    const fact = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const fact = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 500, fecha: hoy, tipo: 'factura' });
-    const pago = await request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`)
+    const pago = await request(app)
+      .post(`/api/movimientos/${subrubroId}/pago-vinculado`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', fecha: hoy, monto_pago: 500, facturas_vinculadas_ids: [fact.body.id], metodo_pago: 'transferencia' });
     expect(pago.status).toBe(200);
@@ -296,29 +314,31 @@ describe('Sincronización Subrubro → Caja: un pago en el subrubro aparece en l
   it('el pago se registra en la fecha real, no en el vencimiento de la factura', async () => {
     const hoy = hoyLocal();
     const vencPasado = addDays(hoy, -2); // factura vencida hace 2 días
-    const fact = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const fact = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 900, fecha: addDays(hoy, -10), tipo: 'factura', fecha_vencimiento: vencPasado });
 
     // Se paga HOY, vinculando a la factura vencida
-    const pago = await request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`)
+    const pago = await request(app)
+      .post(`/api/movimientos/${subrubroId}/pago-vinculado`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', fecha: hoy, monto_pago: 900, facturas_vinculadas_ids: [fact.body.id], metodo_pago: 'efectivo' });
 
     const espejo = (await cajaDe(hoy)).find(c => c.pago_mov_id === pago.body.id);
-    expect(espejo.fecha).toBe(hoy);          // fecha real del pago, no el vencimiento
+    expect(espejo.fecha).toBe(hoy); // fecha real del pago, no el vencimiento
     expect(espejo.fecha).not.toBe(vencPasado);
   });
 
   it('borrar el pago en el subrubro elimina el espejo de la Caja', async () => {
     const hoy = hoyLocal();
-    const pago = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const pago = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', pago: 300, fecha: hoy, metodo_pago: 'efectivo' });
     expect((await cajaDe(hoy)).some(c => c.pago_mov_id === pago.body.id)).toBe(true);
 
-    await request(app).delete(`/api/movimientos/${pago.body.id}`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    await request(app).delete(`/api/movimientos/${pago.body.id}`).set('Authorization', `Bearer ${adminToken}`);
 
     expect((await cajaDe(hoy)).some(c => c.pago_mov_id === pago.body.id)).toBe(false);
     expect(await CajaMovimiento.countDocuments({ pago_mov_id: pago.body.id, origen: 'subrubro' })).toBe(0);
@@ -326,11 +346,13 @@ describe('Sincronización Subrubro → Caja: un pago en el subrubro aparece en l
 
   it('editar el pago (monto/fecha) actualiza el espejo de la Caja', async () => {
     const hoy = hoyLocal();
-    const pago = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const pago = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', pago: 400, fecha: hoy, metodo_pago: 'efectivo' });
 
-    await request(app).put(`/api/movimientos/${pago.body.id}`)
+    await request(app)
+      .put(`/api/movimientos/${pago.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', pago: 650, fecha: hoy, metodo_pago: 'transferencia' });
 
@@ -342,10 +364,12 @@ describe('Sincronización Subrubro → Caja: un pago en el subrubro aparece en l
   it('un pago originado en la Caja NO genera un espejo duplicado', async () => {
     const hoy = hoyLocal();
     // Simula el pago que crea la Caja al confirmar: trae caja_mov_id.
-    const cajaItem = await request(app).post('/api/caja')
+    const cajaItem = await request(app)
+      .post('/api/caja')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ fecha: hoy, tipo: 'gasto', concepto: 'Gasto manual', monto: 200, metodo: 'efectivo', subrubro_id: subrubroId });
-    const pago = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const pago = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ tipo: 'pago', pago: 200, fecha: hoy, metodo_pago: 'efectivo', caja_mov_id: cajaItem.body.id });
 
@@ -358,16 +382,15 @@ describe('Descarte de vencimiento: borrar hoy no reaparece hoy, sí al día sigu
   beforeEach(bootstrap);
 
   async function syncEl(fecha) {
-    return request(app).post('/api/caja/auto-sync')
-      .set('Authorization', `Bearer ${adminToken}`).query({ fecha });
+    return request(app).post('/api/caja/auto-sync').set('Authorization', `Bearer ${adminToken}`).query({ fecha });
   }
   async function cajaDe(fecha) {
-    const r = await request(app).get('/api/caja')
-      .set('Authorization', `Bearer ${adminToken}`).query({ fecha });
+    const r = await request(app).get('/api/caja').set('Authorization', `Bearer ${adminToken}`).query({ fecha });
     return r.body;
   }
   async function crearFactura(monto, fecha, venc) {
-    const r = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const r = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto, fecha, tipo: 'factura', fecha_vencimiento: venc });
     return r.body.id;
@@ -384,9 +407,7 @@ describe('Descarte de vencimiento: borrar hoy no reaparece hoy, sí al día sigu
     expect(gasto).toBeTruthy();
 
     // 2. El usuario la borra desde la fecha que está viendo (hoy)
-    await request(app).delete(`/api/caja/${gasto.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .query({ fecha: hoy });
+    await request(app).delete(`/api/caja/${gasto.id}`).set('Authorization', `Bearer ${adminToken}`).query({ fecha: hoy });
 
     // 3. Re-sync de HOY (lo que dispara cada recarga/refresco) → NO reaparece
     await syncEl(hoy);
@@ -403,9 +424,7 @@ describe('Descarte de vencimiento: borrar hoy no reaparece hoy, sí al día sigu
     const gasto = (await cajaDe(hoy)).find(c => c.movimiento_id === facturaId);
 
     // Descartada HOY
-    await request(app).delete(`/api/caja/${gasto.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .query({ fecha: hoy });
+    await request(app).delete(`/api/caja/${gasto.id}`).set('Authorization', `Bearer ${adminToken}`).query({ fecha: hoy });
     await syncEl(hoy);
     expect((await cajaDe(hoy)).some(c => c.movimiento_id === facturaId)).toBe(false);
 
@@ -423,8 +442,7 @@ describe('Descarte de vencimiento: borrar hoy no reaparece hoy, sí al día sigu
     const gasto = (await cajaDe(venc)).find(c => c.movimiento_id === facturaId);
 
     // Sin ?fecha → cae al item.fecha (= venc)
-    const del = await request(app).delete(`/api/caja/${gasto.id}`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    const del = await request(app).delete(`/api/caja/${gasto.id}`).set('Authorization', `Bearer ${adminToken}`);
     expect(del.status).toBe(200);
 
     await syncEl(venc);

@@ -10,7 +10,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 
 const { hoyLocal } = require('../utils/tz');
 const now = () => hoyLocal();
-const withId = doc => doc ? { ...doc, id: doc._id } : doc;
+const withId = doc => (doc ? { ...doc, id: doc._id } : doc);
 
 router.get('/productos', async (req, res, next) => {
   try {
@@ -20,7 +20,9 @@ router.get('/productos', async (req, res, next) => {
     const subs = subIds.length ? await Subrubro.find({ _id: { $in: subIds } }, { nombre: 1 }).lean() : [];
     const subMap = Object.fromEntries(subs.map(s => [s._id, s.nombre]));
     res.json(productos.map(p => ({ ...withId(p), subrubro_nombre: subMap[p.subrubro_id] || null })));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post('/productos', requireAdmin, audit('producto'), async (req, res, next) => {
@@ -29,7 +31,11 @@ router.post('/productos', requireAdmin, audit('producto'), async (req, res, next
     if (!nombre) return res.status(400).json({ error: 'Nombre requerido' });
     const id = await Counter.next('productos');
     const p = await Producto.create({
-      _id: id, nombre, codigo_barra: codigo_barra || '', categoria: categoria || '', descripcion: descripcion || '',
+      _id: id,
+      nombre,
+      codigo_barra: codigo_barra || '',
+      categoria: categoria || '',
+      descripcion: descripcion || '',
       unidad: unidad || 'unidad',
       precio_costo: Number(precio_costo) || 0,
       iva: Number(iva) || 0,
@@ -37,10 +43,13 @@ router.post('/productos', requireAdmin, audit('producto'), async (req, res, next
       stock_actual: Number(stock_actual) || 0,
       stock_minimo: Number(stock_minimo) || 0,
       subrubro_id: subrubro_id ? Number(subrubro_id) : null,
-      activo: true, created_at: now(),
+      activo: true,
+      created_at: now(),
     });
     res.json(withId(p.toObject()));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.put('/productos/bulk-precio', requireAdmin, audit('producto_bulk_precio'), async (req, res, next) => {
@@ -50,7 +59,7 @@ router.put('/productos/bulk-precio', requireAdmin, audit('producto_bulk_precio')
     const v = Number(valor);
     const productos = await Producto.find({ _id: { $in: ids.map(Number) }, activo: true }).lean();
 
-    const aplicar = (precio) => {
+    const aplicar = precio => {
       if (!precio) return precio;
       if (tipo === 'porcentaje') return Math.round(precio * (1 + v / 100));
       if (tipo === 'monto') return Math.round(precio + v);
@@ -58,22 +67,26 @@ router.put('/productos/bulk-precio', requireAdmin, audit('producto_bulk_precio')
       return precio;
     };
 
-    await Promise.all(productos.map(p => {
-      const upd = {};
-      if (campo === 'costo') {
-        const nuevoCosto = aplicar(p.precio_costo);
-        upd.precio_costo = nuevoCosto;
-        if (p.precio_costo > 0 && p.precio_venta > 0) {
-          upd.precio_venta = Math.round(p.precio_venta * (nuevoCosto / p.precio_costo));
+    await Promise.all(
+      productos.map(p => {
+        const upd = {};
+        if (campo === 'costo') {
+          const nuevoCosto = aplicar(p.precio_costo);
+          upd.precio_costo = nuevoCosto;
+          if (p.precio_costo > 0 && p.precio_venta > 0) {
+            upd.precio_venta = Math.round(p.precio_venta * (nuevoCosto / p.precio_costo));
+          }
+        } else if (campo === 'venta') {
+          upd.precio_venta = aplicar(p.precio_venta);
         }
-      } else if (campo === 'venta') {
-        upd.precio_venta = aplicar(p.precio_venta);
-      }
-      return Producto.findByIdAndUpdate(p._id, upd);
-    }));
+        return Producto.findByIdAndUpdate(p._id, upd);
+      })
+    );
 
     res.json({ ok: true, updated: productos.length });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.put('/productos/:id', requireAdmin, audit('producto'), async (req, res, next) => {
@@ -87,7 +100,9 @@ router.put('/productos/:id', requireAdmin, audit('producto'), async (req, res, n
     if (upd.subrubro_id !== undefined) upd.subrubro_id = upd.subrubro_id ? Number(upd.subrubro_id) : null;
     await Producto.findByIdAndUpdate(Number(req.params.id), upd);
     res.json({ ok: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // DELETE /api/stock/productos/:id (soft delete)
@@ -95,14 +110,20 @@ router.delete('/productos/:id', requireAdmin, audit('producto'), async (req, res
   try {
     await Producto.findByIdAndUpdate(Number(req.params.id), { activo: false });
     res.json({ ok: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get('/movimientos/:productoId', async (req, res, next) => {
   try {
-    const movs = await MovimientoStock.find({ producto_id: Number(req.params.productoId) }).sort({ fecha: -1, _id: -1 }).lean();
+    const movs = await MovimientoStock.find({ producto_id: Number(req.params.productoId) })
+      .sort({ fecha: -1, _id: -1 })
+      .lean();
     res.json(movs.map(withId));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /api/stock/movimientos — entrada, salida o ajuste
@@ -115,10 +136,15 @@ router.post('/movimientos', requireAdmin, audit('stock_movimiento'), async (req,
     const producto = await Producto.findById(Number(producto_id)).lean();
     const id = await Counter.next('movimientos_stock');
     const mov = await MovimientoStock.create({
-      _id: id, producto_id: Number(producto_id), tipo, cantidad: cant,
-      precio_costo: tipo === 'salida' ? (producto?.precio_costo || null) : null,
-      precio_venta: tipo === 'salida' ? (producto?.precio_venta || null) : null,
-      observacion: observacion || '', fecha: fecha || now(), created_at: new Date().toISOString(),
+      _id: id,
+      producto_id: Number(producto_id),
+      tipo,
+      cantidad: cant,
+      precio_costo: tipo === 'salida' ? producto?.precio_costo || null : null,
+      precio_venta: tipo === 'salida' ? producto?.precio_venta || null : null,
+      observacion: observacion || '',
+      fecha: fecha || now(),
+      created_at: new Date().toISOString(),
     });
     if (tipo === 'ajuste') {
       await Producto.findByIdAndUpdate(Number(producto_id), { stock_actual: cant });
@@ -127,7 +153,9 @@ router.post('/movimientos', requireAdmin, audit('stock_movimiento'), async (req,
       await Producto.findByIdAndUpdate(Number(producto_id), { $inc: { stock_actual: delta } });
     }
     res.json(withId(mov.toObject()));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/stock/alertas — productos con stock bajo
@@ -136,7 +164,9 @@ router.get('/alertas', async (req, res, next) => {
     const productos = await Producto.find({ activo: true }).lean();
     const bajos = productos.filter(p => p.stock_minimo > 0 && p.stock_actual <= p.stock_minimo);
     res.json(bajos.map(withId));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/stock/export-productos — descarga Excel con todos los productos
@@ -167,7 +197,9 @@ router.get('/export-productos', async (req, res, next) => {
     res.setHeader('Content-Disposition', 'attachment; filename="productos.xlsx"');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.send(buf);
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /api/stock/import-productos — importa productos desde Excel
@@ -183,12 +215,13 @@ router.post('/import-productos', requireAdmin, audit('producto_import'), upload.
     const allSubs = await Subrubro.find({}, { nombre: 1 }).lean();
     const subByNombre = Object.fromEntries(allSubs.map(s => [s.nombre.toLowerCase().trim(), s._id]));
 
-    let creados = 0, actualizados = 0;
+    let creados = 0,
+      actualizados = 0;
     for (const row of rows) {
       const nombre = (row['Nombre'] || row['nombre'] || '').toString().trim();
       if (!nombre) continue;
       const subrubroNombre = (row['Subrubro'] || row['subrubro'] || '').toString().trim().toLowerCase();
-      const subrubro_id = subrubroNombre ? (subByNombre[subrubroNombre] || null) : null;
+      const subrubro_id = subrubroNombre ? subByNombre[subrubroNombre] || null : null;
       const data = {
         nombre,
         categoria: (row['Categoría'] || row['Categoria'] || row['categoria'] || '').toString().trim(),
@@ -211,7 +244,9 @@ router.post('/import-productos', requireAdmin, audit('producto_import'), upload.
       }
     }
     res.json({ creados, actualizados });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/stock/graficas — ventas y ganancia agrupadas por periodo
@@ -219,11 +254,12 @@ router.get('/graficas', async (req, res, next) => {
   try {
     const { vista = 'mes', anio } = req.query;
     const year = Number(anio) || new Date().getFullYear();
-    const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
     let query = { tipo: 'salida', precio_venta: { $gt: 0 } };
     if (vista === 'dia') {
-      const desde = new Date(); desde.setDate(desde.getDate() - 29);
+      const desde = new Date();
+      desde.setDate(desde.getDate() - 29);
       query.fecha = { $gte: desde.toISOString().split('T')[0] };
     } else {
       query.fecha = { $gte: `${year}-01-01`, $lte: `${year}-12-31` };
@@ -235,11 +271,15 @@ router.get('/graficas', async (req, res, next) => {
     for (const m of movs) {
       let key, label;
       if (vista === 'dia') {
-        key = m.fecha; label = m.fecha.slice(5); // MM-DD
+        key = m.fecha;
+        label = m.fecha.slice(5); // MM-DD
       } else if (vista === 'mes') {
-        key = m.fecha.slice(0, 7); label = MESES[Number(m.fecha.slice(5, 7)) - 1];
-      } else { // anio
-        key = m.fecha.slice(0, 4); label = key;
+        key = m.fecha.slice(0, 7);
+        label = MESES[Number(m.fecha.slice(5, 7)) - 1];
+      } else {
+        // anio
+        key = m.fecha.slice(0, 4);
+        label = key;
       }
       if (!grouped[key]) grouped[key] = { periodo: key, label, ganancia: 0, ingresos: 0, unidades: 0 };
       grouped[key].ganancia += ((m.precio_venta || 0) - (m.precio_costo || 0)) * m.cantidad;
@@ -256,14 +296,19 @@ router.get('/graficas', async (req, res, next) => {
     }
 
     const datos = Object.values(grouped).sort((a, b) => a.periodo.localeCompare(b.periodo));
-    const totales = datos.reduce((acc, d) => ({
-      ganancia: acc.ganancia + d.ganancia,
-      ingresos: acc.ingresos + d.ingresos,
-      unidades: acc.unidades + d.unidades,
-    }), { ganancia: 0, ingresos: 0, unidades: 0 });
+    const totales = datos.reduce(
+      (acc, d) => ({
+        ganancia: acc.ganancia + d.ganancia,
+        ingresos: acc.ingresos + d.ingresos,
+        unidades: acc.unidades + d.unidades,
+      }),
+      { ganancia: 0, ingresos: 0, unidades: 0 }
+    );
 
     res.json({ datos, totales, anio: year });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

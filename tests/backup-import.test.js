@@ -10,7 +10,11 @@ setupTestDb();
 
 let superToken, adminToken, viewerToken, superId;
 
-const binario = (r, cb) => { const c = []; r.on('data', x => c.push(x)); r.on('end', () => cb(null, Buffer.concat(c))); };
+const binario = (r, cb) => {
+  const c = [];
+  r.on('data', x => c.push(x));
+  r.on('end', () => cb(null, Buffer.concat(c)));
+};
 
 async function mkUser(usuario, role) {
   const id = await Counter.next('users');
@@ -27,8 +31,7 @@ async function bootstrap() {
   await Subrubro.create({ _id: await Counter.next('subrubros'), rubro_id: 1, nombre: 'Proveedor A', monto_base: 0 });
 }
 
-const exportar = (token = superToken) =>
-  request(app).get('/api/backup/export').set('Authorization', `Bearer ${token}`).buffer(true).parse(binario);
+const exportar = (token = superToken) => request(app).get('/api/backup/export').set('Authorization', `Bearer ${token}`).buffer(true).parse(binario);
 
 const importar = (buf, nombre, mode, token = superToken) => {
   const r = request(app).post('/api/backup/import').set('Authorization', `Bearer ${token}`);
@@ -36,7 +39,7 @@ const importar = (buf, nombre, mode, token = superToken) => {
   return r.attach('file', buf, nombre);
 };
 
-const json = (obj) => Buffer.from(JSON.stringify(obj));
+const json = obj => Buffer.from(JSON.stringify(obj));
 
 describe('Backup: export', () => {
   beforeEach(bootstrap);
@@ -48,7 +51,17 @@ describe('Backup: export', () => {
 
     const zip = new AdmZip(res.body);
     const nombres = zip.getEntries().map(e => e.entryName);
-    for (const f of ['metadata.json', 'README.txt', 'backup.json', 'locales.json', 'subrubros.json', 'movimientos.json', 'usuarios.json', 'counters.json', 'iva_compras.json']) {
+    for (const f of [
+      'metadata.json',
+      'README.txt',
+      'backup.json',
+      'locales.json',
+      'subrubros.json',
+      'movimientos.json',
+      'usuarios.json',
+      'counters.json',
+      'iva_compras.json',
+    ]) {
       expect(nombres).toContain(f);
     }
 
@@ -118,7 +131,18 @@ describe('Backup: import', () => {
   });
 
   it('merge: actualiza por _id y conserva lo que no viene en el backup', async () => {
-    const res = await importar(json({ data: { Subrubro: [{ _id: 1, rubro_id: 1, nombre: 'Renombrado', monto_base: 0 }, { _id: 2, rubro_id: 1, nombre: 'Nuevo', monto_base: 0 }] } }), 'b.json', 'merge');
+    const res = await importar(
+      json({
+        data: {
+          Subrubro: [
+            { _id: 1, rubro_id: 1, nombre: 'Renombrado', monto_base: 0 },
+            { _id: 2, rubro_id: 1, nombre: 'Nuevo', monto_base: 0 },
+          ],
+        },
+      }),
+      'b.json',
+      'merge'
+    );
     expect(res.status).toBe(200);
     expect(res.body.mode).toBe('merge');
     expect((await Subrubro.findById(1).lean()).nombre).toBe('Renombrado');
@@ -144,12 +168,18 @@ describe('Backup: import', () => {
   });
 
   it('nunca importa usuarios, auditoría ni contadores', async () => {
-    const res = await importar(json({ data: {
-      User: [{ _id: 99, usuario: 'intruso', role: 'superadmin', activo: true }],
-      Audit: [{ _id: 999, usuario: 'x', accion: 'create', recurso: 'falso' }],
-      Counter: [{ _id: 'subrubros', seq: 1 }],
-      Subrubro: [{ _id: 30, rubro_id: 1, nombre: 'Treinta', monto_base: 0 }],
-    } }), 'b.json', 'replace');
+    const res = await importar(
+      json({
+        data: {
+          User: [{ _id: 99, usuario: 'intruso', role: 'superadmin', activo: true }],
+          Audit: [{ _id: 999, usuario: 'x', accion: 'create', recurso: 'falso' }],
+          Counter: [{ _id: 'subrubros', seq: 1 }],
+          Subrubro: [{ _id: 30, rubro_id: 1, nombre: 'Treinta', monto_base: 0 }],
+        },
+      }),
+      'b.json',
+      'replace'
+    );
     expect(res.status).toBe(200);
     expect(res.body.saltados).toEqual(expect.arrayContaining(['User', 'Audit', 'Counter']));
     expect(await User.findById(99)).toBeNull();

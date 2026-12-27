@@ -8,23 +8,38 @@ const mongoose = require('mongoose');
 
 async function main() {
   const file = process.argv[2];
-  if (!file) { console.error('Uso: node scripts/restore.js <archivo.json> [--drop]'); process.exit(1); }
+  if (!file) {
+    console.error('Uso: node scripts/restore.js <archivo.json> [--drop]');
+    process.exit(1);
+  }
   const drop = process.argv.includes('--drop');
   const uri = process.env.MONGODB_URI;
-  if (!uri) { console.error('MONGODB_URI no definida'); process.exit(1); }
+  if (!uri) {
+    console.error('MONGODB_URI no definida');
+    process.exit(1);
+  }
 
   const raw = fs.readFileSync(file, 'utf8');
   const dump = JSON.parse(raw);
-  if (!dump.data) { console.error('Formato de backup inválido'); process.exit(1); }
+  if (!dump.data) {
+    console.error('Formato de backup inválido');
+    process.exit(1);
+  }
 
   await mongoose.connect(uri);
   const models = require('../models');
 
   for (const [name, docs] of Object.entries(dump.data)) {
     const Model = models[name];
-    if (!Model) { console.warn(`  ${name}: modelo no encontrado, salteando`); continue; }
+    if (!Model) {
+      console.warn(`  ${name}: modelo no encontrado, salteando`);
+      continue;
+    }
     if (drop) await Model.deleteMany({});
-    if (docs.length === 0) { console.log(`  ${name}: 0 docs`); continue; }
+    if (docs.length === 0) {
+      console.log(`  ${name}: 0 docs`);
+      continue;
+    }
     await Model.insertMany(docs, { ordered: false }).catch(err => {
       console.warn(`  ${name}: algunos docs fallaron (${err.writeErrors?.length || 1} errores) — continuando`);
     });
@@ -35,4 +50,7 @@ async function main() {
   console.log('\nRestore completo');
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

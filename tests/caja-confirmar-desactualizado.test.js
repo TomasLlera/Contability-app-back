@@ -12,7 +12,7 @@ setupTestDb();
 // rechazarlo en vez de registrar un pago de más.
 
 let adminToken, subrubroId;
-const auth = (req) => req.set('Authorization', `Bearer ${adminToken}`);
+const auth = req => req.set('Authorization', `Bearer ${adminToken}`);
 
 beforeEach(async () => {
   const ah = await bcrypt.hash('admin123', 4);
@@ -30,8 +30,7 @@ beforeEach(async () => {
 
 async function facturaSincronizada(monto) {
   const hoy = hoyLocal();
-  const fact = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-    .send({ monto, fecha: hoy, tipo: 'factura', fecha_vencimiento: hoy });
+  const fact = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({ monto, fecha: hoy, tipo: 'factura', fecha_vencimiento: hoy });
   expect(fact.status).toBe(200);
   const sync = await auth(request(app).post('/api/caja/auto-sync')).query({ fecha: hoy });
   expect(sync.body.creados).toBe(1);
@@ -41,8 +40,12 @@ async function facturaSincronizada(monto) {
 }
 
 const pagarDesdeSubrubro = (facturaId, monto_pago) =>
-  auth(request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`))
-    .send({ tipo: 'pago', monto_pago, fecha: hoyLocal(), facturas_vinculadas_ids: [facturaId] });
+  auth(request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`)).send({
+    tipo: 'pago',
+    monto_pago,
+    fecha: hoyLocal(),
+    facturas_vinculadas_ids: [facturaId],
+  });
 
 describe('POST /caja/:id/confirmar con un pendiente auto-sync desactualizado', () => {
   it('saldar la factura desde el subrubro borra el pendiente: confirmarlo no registra otro pago', async () => {

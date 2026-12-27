@@ -33,7 +33,10 @@ async function totalesPorDia(CajaMovimiento) {
 }
 
 async function main() {
-  if (!process.env.MONGODB_URI) { console.error('MONGODB_URI no definida'); process.exit(1); }
+  if (!process.env.MONGODB_URI) {
+    console.error('MONGODB_URI no definida');
+    process.exit(1);
+  }
   await mongoose.connect(process.env.MONGODB_URI);
   const { Banco, CajaMovimiento, Movimiento, MovimientoSumatoria, Counter } = require('../models');
 
@@ -45,9 +48,13 @@ async function main() {
     banco = /^\d+$/.test(BANCO)
       ? await Banco.findById(Number(BANCO)).lean()
       : await Banco.findOne({ nombre: { $regex: new RegExp(`^${BANCO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } }).lean();
-    if (!banco) { console.error(`No existe el banco "${BANCO}"`); await mongoose.disconnect(); process.exit(1); }
+    if (!banco) {
+      console.error(`No existe el banco "${BANCO}"`);
+      await mongoose.disconnect();
+      process.exit(1);
+    }
   } else {
-    banco = await Banco.findOne({ es_predeterminado: true }).lean() || await Banco.findOne().sort({ orden: 1, _id: 1 }).lean();
+    banco = (await Banco.findOne({ es_predeterminado: true }).lean()) || (await Banco.findOne().sort({ orden: 1, _id: 1 }).lean());
   }
   if (banco) {
     console.log(`Banco existente: #${banco._id} "${banco.nombre}" (se usa para lo que no tiene banco)`);
@@ -87,4 +94,7 @@ async function main() {
   await mongoose.disconnect();
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

@@ -13,19 +13,33 @@ counterSchema.statics.nextBatch = async function (name, count) {
 };
 const Counter = mongoose.model('Counter', counterSchema);
 
-const Local = mongoose.model('Local', new mongoose.Schema({
-  _id: Number, nombre: String, icon: { type: String, default: '🏠' }, created_at: String
-}));
+const Local = mongoose.model(
+  'Local',
+  new mongoose.Schema({
+    _id: Number,
+    nombre: String,
+    icon: { type: String, default: '🏠' },
+    created_at: String,
+  })
+);
 
 const rubroSchema = new mongoose.Schema({
-  _id: Number, nombre: String, local_id: Number, icon: String, created_at: String
+  _id: Number,
+  nombre: String,
+  local_id: Number,
+  icon: String,
+  created_at: String,
 });
 rubroSchema.index({ local_id: 1 });
 const Rubro = mongoose.model('Rubro', rubroSchema);
 
 const subrubroSchema = new mongoose.Schema({
-  _id: Number, rubro_id: Number, nombre: String,
-  monto_base: { type: Number, default: 0 }, icon: String, created_at: String,
+  _id: Number,
+  rubro_id: Number,
+  nombre: String,
+  monto_base: { type: Number, default: 0 },
+  icon: String,
+  created_at: String,
   // Tipo de subrubro:
   //   'factura' → proveedor clásico: facturas a PAGAR (default / legacy).
   //   'deuda'   → dinero a COBRAR (préstamos a otros locales/personas). Sus
@@ -103,7 +117,7 @@ const movimientoSchema = new mongoose.Schema({
   // el backend devuelve el movimiento ya creado en lugar de duplicarlo. null en
   // altas legacy / importaciones masivas (quedan fuera del índice único parcial).
   idempotency_key: { type: String, default: null },
-  created_at: String
+  created_at: String,
 });
 movimientoSchema.index({ subrubro_id: 1, fecha: 1 });
 // Totales por mes / rango de fechas de todos los subrubros (dashboard, comparativas).
@@ -114,24 +128,27 @@ movimientoSchema.index({ _ajuste_pago_id: 1 });
 movimientoSchema.index({ caja_mov_id: 1 });
 // Único parcial: dos altas con la misma idempotency_key convergen al mismo doc.
 // Solo aplica a strings, así los null (la inmensa mayoría) quedan fuera del índice.
-movimientoSchema.index(
-  { idempotency_key: 1 },
-  { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } }
-);
+movimientoSchema.index({ idempotency_key: 1 }, { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } });
 const Movimiento = mongoose.model('Movimiento', movimientoSchema);
 
 const campoSchema = new mongoose.Schema({
-  _id: Number, rubro_id: Number, nombre: String,
-  tipo: { type: String, default: 'texto' }, orden: { type: Number, default: 0 }
+  _id: Number,
+  rubro_id: Number,
+  nombre: String,
+  tipo: { type: String, default: 'texto' },
+  orden: { type: Number, default: 0 },
 });
 campoSchema.index({ rubro_id: 1, orden: 1 });
 const Campo = mongoose.model('Campo', campoSchema);
 
 // Categoría (se mantiene por compatibilidad).
 const categoriaSchema = new mongoose.Schema({
-  _id: Number, rubro_id: Number, nombre: String, operacion: String,
+  _id: Number,
+  rubro_id: Number,
+  nombre: String,
+  operacion: String,
   tipo_calculo: { type: String, default: 'fijo' },
-  porcentaje_default: { type: Number, default: null }
+  porcentaje_default: { type: Number, default: null },
 });
 categoriaSchema.index({ rubro_id: 1 });
 const Categoria = mongoose.model('Categoria', categoriaSchema);
@@ -163,13 +180,13 @@ const cajaSchema = new mongoose.Schema({
   // Descuento por pago (subrubros con aplica_descuento).
   // Al confirmar, `monto` pasa a ser el NETO efectivamente pagado (lo que sale de la
   // caja) y estos campos guardan el detalle para poder mostrarlo y revertirlo:
-  descuento: { type: Number, default: 0 },              // monto descontado (0 = sin descuento)
+  descuento: { type: Number, default: 0 }, // monto descontado (0 = sin descuento)
   // Porcentaje pactado, cuando el descuento se cargó como % en vez de monto fijo.
   // Es informativo: el importe autoritativo siempre es `descuento` (el % se resuelve
   // a pesos en el backend al confirmar). null = se cargó un monto fijo.
   descuento_pct: { type: Number, default: null },
-  monto_bruto: { type: Number, default: null },         // monto original antes del descuento
-  nc_mov_id: { type: Number, default: null },           // NC generada automáticamente por el descuento
+  monto_bruto: { type: Number, default: null }, // monto original antes del descuento
+  nc_mov_id: { type: Number, default: null }, // NC generada automáticamente por el descuento
   // true = generado automáticamente por el auto-sync de vencimientos. Marca qué ítems
   // puede reconciliar (actualizar monto/fecha o eliminar) el auto-sync sin pisar gastos
   // cargados a mano por el usuario.
@@ -189,10 +206,7 @@ cajaSchema.index({ fecha: 1 }, { name: 'pendientes_por_fecha', partialFilterExpr
 cajaSchema.index({ tipo: 1, fecha: -1 });
 // Saldo en cuenta por banco del día y gastos por banco en un rango (Gráficas).
 cajaSchema.index({ fecha: 1, banco_id: 1 });
-cajaSchema.index(
-  { idempotency_key: 1 },
-  { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } }
-);
+cajaSchema.index({ idempotency_key: 1 }, { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } });
 // Una factura (movimiento_id) puede tener varios ítems de caja —uno por cada pago
 // parcial ya confirmado— pero como mucho UN pendiente. El único parcial garantiza
 // la idempotencia del auto-sync ante llamadas concurrentes (p. ej. el doble disparo
@@ -213,10 +227,7 @@ cajaSchema.index({ movimiento_id: 1, confirmado: 1 });
 // pago_mov_id en cada alta, edición y borrado de pagos (antes era un COLLSCAN).
 cajaSchema.index({ pago_mov_id: 1 }, { partialFilterExpression: { pago_mov_id: { $type: 'number' } } });
 // Una carga de Sumatoria tiene a lo sumo UN espejo en la Caja.
-cajaSchema.index(
-  { sumatoria_mov_id: 1 },
-  { name: 'sumatoria_mov_id_unico', unique: true, partialFilterExpression: { sumatoria_mov_id: { $type: 'number' } } }
-);
+cajaSchema.index({ sumatoria_mov_id: 1 }, { name: 'sumatoria_mov_id_unico', unique: true, partialFilterExpression: { sumatoria_mov_id: { $type: 'number' } } });
 const CajaMovimiento = mongoose.model('CajaMovimiento', cajaSchema);
 
 // Conceptos propios de un subrubro de tipo 'sumatoria' (ej. "Retiro efectivo").
@@ -267,10 +278,7 @@ const movimientoSumatoriaSchema = new mongoose.Schema({
 movimientoSumatoriaSchema.index({ subrubro_id: 1, fecha: 1 });
 movimientoSumatoriaSchema.index({ concepto_id: 1, fecha: 1 });
 movimientoSumatoriaSchema.index({ origen: 1, fecha: 1 });
-movimientoSumatoriaSchema.index(
-  { idempotency_key: 1 },
-  { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } }
-);
+movimientoSumatoriaSchema.index({ idempotency_key: 1 }, { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } });
 const MovimientoSumatoria = mongoose.model('MovimientoSumatoria', movimientoSumatoriaSchema);
 
 // Cuentas bancarias de la Caja del Día. Solo uno es el predeterminado (el que se
@@ -308,10 +316,7 @@ const movimientoBancoSchema = new mongoose.Schema({
 movimientoBancoSchema.index({ fecha: 1 });
 movimientoBancoSchema.index({ banco_origen_id: 1, fecha: 1 });
 movimientoBancoSchema.index({ banco_destino_id: 1, fecha: 1 });
-movimientoBancoSchema.index(
-  { idempotency_key: 1 },
-  { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } }
-);
+movimientoBancoSchema.index({ idempotency_key: 1 }, { unique: true, partialFilterExpression: { idempotency_key: { $type: 'string' } } });
 const MovimientoBanco = mongoose.model('MovimientoBanco', movimientoBancoSchema);
 
 // Migración idempotente: borra el índice único viejo sobre movimiento_id (uno por
@@ -319,8 +324,11 @@ const MovimientoBanco = mongoose.model('MovimientoBanco', movimientoBancoSchema)
 // createIndexes no puede reemplazarlo y los pagos parciales chocan con E11000.
 async function migrarIndicesCaja() {
   let indices;
-  try { indices = await CajaMovimiento.collection.indexes(); }
-  catch { return false; } // la colección todavía no existe
+  try {
+    indices = await CajaMovimiento.collection.indexes();
+  } catch {
+    return false;
+  } // la colección todavía no existe
   const viejo = indices.find(i => i.name === 'movimiento_id_1' && i.unique);
   if (!viejo) return false;
   await CajaMovimiento.collection.dropIndex('movimiento_id_1');
@@ -341,45 +349,57 @@ const cajaDescarteSchema = new mongoose.Schema({
 cajaDescarteSchema.index({ movimiento_id: 1, fecha: 1 }, { unique: true });
 const CajaDescarte = mongoose.model('CajaDescarte', cajaDescarteSchema);
 
-const CajaConfig = mongoose.model('CajaConfig', new mongoose.Schema({
-  _id: { type: String, default: 'main' },
-  empleados: [{ nombre: String }],
-  proveedores: [{ nombre: String, subrubro_id: { type: Number, default: null } }],
-  rubros_sync: { type: [Number], default: [] },       // rubros cuyos vencimientos se sincronizan
-  dias_anticipacion_caja: { type: Number, default: 3 }, // días hacia adelante para mostrar vencimientos
-}));
+const CajaConfig = mongoose.model(
+  'CajaConfig',
+  new mongoose.Schema({
+    _id: { type: String, default: 'main' },
+    empleados: [{ nombre: String }],
+    proveedores: [{ nombre: String, subrubro_id: { type: Number, default: null } }],
+    rubros_sync: { type: [Number], default: [] }, // rubros cuyos vencimientos se sincronizan
+    dias_anticipacion_caja: { type: Number, default: 3 }, // días hacia adelante para mostrar vencimientos
+  })
+);
 
-const ImportConfig = mongoose.model('ImportConfig', new mongoose.Schema({
-  rubro_id: { type: Number, unique: true },
-  mapping: mongoose.Schema.Types.Mixed,
-  mode: String,
-  updated_at: String
-}));
+const ImportConfig = mongoose.model(
+  'ImportConfig',
+  new mongoose.Schema({
+    rubro_id: { type: Number, unique: true },
+    mapping: mongoose.Schema.Types.Mixed,
+    mode: String,
+    updated_at: String,
+  })
+);
 
-const User = mongoose.model('User', new mongoose.Schema({
-  _id: Number,
-  usuario: { type: String, unique: true },
-  password_hash: String,
-  // superadmin → control total + gestión de usuarios · admin → administra funcionalidades
-  // (no usuarios) · viewer → solo lectura.
-  role: { type: String, enum: ['superadmin', 'admin', 'viewer'], default: 'viewer' },
-  activo: { type: Boolean, default: true },
-  // Versión de sesión: viaja en el token (`tv`) y se incrementa al cambiar la
-  // contraseña, lo que invalida todos los tokens emitidos antes.
-  token_version: { type: Number, default: 0 },
-  created_at: String,
-}));
+const User = mongoose.model(
+  'User',
+  new mongoose.Schema({
+    _id: Number,
+    usuario: { type: String, unique: true },
+    password_hash: String,
+    // superadmin → control total + gestión de usuarios · admin → administra funcionalidades
+    // (no usuarios) · viewer → solo lectura.
+    role: { type: String, enum: ['superadmin', 'admin', 'viewer'], default: 'viewer' },
+    activo: { type: Boolean, default: true },
+    // Versión de sesión: viaja en el token (`tv`) y se incrementa al cambiar la
+    // contraseña, lo que invalida todos los tokens emitidos antes.
+    token_version: { type: Number, default: 0 },
+    created_at: String,
+  })
+);
 
 // App Config: configuración global de la app.
-const AppConfig = mongoose.model('AppConfig', new mongoose.Schema({
-  _id: { type: String, default: 'main' },
-  email_alertas: { type: String, default: '' },
-  alertas_activas: { type: Boolean, default: false },
-  dias_anticipacion: { type: Number, default: 7 },
-  // Rubros a mostrar como tablas de "Saldos mensuales" en el dashboard.
-  // Cada rubro trae asociado su gráfico (tendencia). Vacío = auto (Proveedores).
-  dashboard_tablas: { type: [Number], default: [] },
-}));
+const AppConfig = mongoose.model(
+  'AppConfig',
+  new mongoose.Schema({
+    _id: { type: String, default: 'main' },
+    email_alertas: { type: String, default: '' },
+    alertas_activas: { type: Boolean, default: false },
+    dias_anticipacion: { type: Number, default: 7 },
+    // Rubros a mostrar como tablas de "Saldos mensuales" en el dashboard.
+    // Cada rubro trae asociado su gráfico (tendencia). Vacío = auto (Proveedores).
+    dashboard_tablas: { type: [Number], default: [] },
+  })
+);
 
 const productoSchema = new mongoose.Schema({
   _id: Number,
@@ -422,27 +442,27 @@ const MovimientoStock = mongoose.model('MovimientoStock', movStockSchema);
 // IVA: compras importadas desde Excel, con columnas tipo AFIP.
 const ivaCompraSchema = new mongoose.Schema({
   _id: Number,
-  fecha: String,                                 // YYYY-MM-DD (col "Fecha")
-  mes: String,                                   // YYYY-MM (denormalizado para agrupar)
-  tipo: { type: String, default: '' },           // "Tipo" (ej: Factura A, NC)
-  documento: { type: String, default: '' },      // "Documento" (tipo doc del emisor)
-  nro_doc: { type: String, default: '' },        // "Nro Doc Emisor"
-  razon_social: { type: String, default: '' },   // "Razón Social" (proveedor)
-  iva_21: { type: Number, default: 0 },          // "IVA 21%"
-  neto_grav_21: { type: Number, default: 0 },    // "Neto Grav. 21%"
-  neto_gravado: { type: Number, default: 0 },    // "Neto Gravado"
-  otros_atributos: { type: String, default: '' },// "Otros Atributos"
-  total_iva: { type: Number, default: 0 },       // "Total IVA"
-  imp_total: { type: Number, default: 0 },       // "Imp. Total"
+  fecha: String, // YYYY-MM-DD (col "Fecha")
+  mes: String, // YYYY-MM (denormalizado para agrupar)
+  tipo: { type: String, default: '' }, // "Tipo" (ej: Factura A, NC)
+  documento: { type: String, default: '' }, // "Documento" (tipo doc del emisor)
+  nro_doc: { type: String, default: '' }, // "Nro Doc Emisor"
+  razon_social: { type: String, default: '' }, // "Razón Social" (proveedor)
+  iva_21: { type: Number, default: 0 }, // "IVA 21%"
+  neto_grav_21: { type: Number, default: 0 }, // "Neto Grav. 21%"
+  neto_gravado: { type: Number, default: 0 }, // "Neto Gravado"
+  otros_atributos: { type: String, default: '' }, // "Otros Atributos"
+  total_iva: { type: Number, default: 0 }, // "Total IVA"
+  imp_total: { type: Number, default: 0 }, // "Imp. Total"
   // Retenciones/percepciones: se guardan por separado y NO entran en ningún total
   // del comprobante (imp_total, total_iva, neto). Se acumulan por mes para pagos a cuenta.
-  percepcion_iva: { type: Number, default: 0 },  // "Percepción IVA"
+  percepcion_iva: { type: Number, default: 0 }, // "Percepción IVA"
   ingresos_brutos: { type: Number, default: 0 }, // "Ingresos Brutos" (percepción IIBB)
   // clave de deduplicación: fecha|razon_social_normalizada|imp_total redondeado
   dedup_key: { type: String, default: '' },
-  archivo: { type: String, default: '' },        // nombre del Excel de origen
-  lote: String,                                  // id del lote de importación
-  created_at: String,                            // fecha/hora de carga (ISO)
+  archivo: { type: String, default: '' }, // nombre del Excel de origen
+  lote: String, // id del lote de importación
+  created_at: String, // fecha/hora de carga (ISO)
 });
 ivaCompraSchema.index({ mes: 1 });
 ivaCompraSchema.index({ lote: 1 });
@@ -450,18 +470,21 @@ ivaCompraSchema.index({ dedup_key: 1 });
 const IvaCompra = mongoose.model('IvaCompra', ivaCompraSchema);
 
 // IVA: config de mapeo de columnas (singleton).
-const IvaConfig = mongoose.model('IvaConfig', new mongoose.Schema({
-  _id: { type: String, default: 'main' },
-  // overrides { campoInterno: 'Nombre exacto de la columna en el Excel' }
-  mapping: { type: mongoose.Schema.Types.Mixed, default: {} },
-  updated_at: String,
-}));
+const IvaConfig = mongoose.model(
+  'IvaConfig',
+  new mongoose.Schema({
+    _id: { type: String, default: 'main' },
+    // overrides { campoInterno: 'Nombre exacto de la columna en el Excel' }
+    mapping: { type: mongoose.Schema.Types.Mixed, default: {} },
+    updated_at: String,
+  })
+);
 
 // IVA: ventas (carga manual diaria).
 const ivaVentaSchema = new mongoose.Schema({
   _id: Number,
-  fecha: String,                              // YYYY-MM-DD
-  mes: String,                                // YYYY-MM (denormalizado)
+  fecha: String, // YYYY-MM-DD
+  mes: String, // YYYY-MM (denormalizado)
   total: { type: Number, default: 0 },
   concepto: { type: String, default: '' },
   created_at: String,
@@ -475,11 +498,11 @@ const IvaVenta = mongoose.model('IvaVenta', ivaVentaSchema);
 // por mes y se RESTAN del saldo mensual, igual que las percepciones.
 const ivaCreditoSchema = new mongoose.Schema({
   _id: Number,
-  fecha: String,                              // YYYY-MM-DD (fecha del crédito)
-  mes: String,                                // YYYY-MM (denormalizado; incluye el año)
+  fecha: String, // YYYY-MM-DD (fecha del crédito)
+  mes: String, // YYYY-MM (denormalizado; incluye el año)
   monto: { type: Number, default: 0 },
   concepto: { type: String, default: '' },
-  created_at: String,                         // fecha/hora de carga (ISO)
+  created_at: String, // fecha/hora de carga (ISO)
 });
 ivaCreditoSchema.index({ mes: 1 });
 ivaCreditoSchema.index({ fecha: 1 });
@@ -490,7 +513,7 @@ const IvaCredito = mongoose.model('IvaCredito', ivaCreditoSchema);
 // (para comparar y restaurar) y quién/cuándo lo hizo. Sin documento, el mes usa
 // siempre el calculado.
 const ivaAjusteSchema = new mongoose.Schema({
-  _id: String,                                        // 'YYYY-MM'
+  _id: String, // 'YYYY-MM'
   diferencia_calculada: { type: Number, default: 0 }, // valor original al momento del ajuste
   diferencia_ajustada: { type: Number, default: null },
   ajustada_por: { type: String, default: '' },
@@ -509,11 +532,11 @@ const ventaSistemaSchema = new mongoose.Schema({
   // este campo no dicen si se facturaron, y suponerlas facturadas inventaría IVA
   // sobre facturación que nunca se declaró. Se reclasifican editando la fila.
   tipo: { type: String, enum: ['ticket', 'facturado'], default: 'ticket' },
-  fecha: String,                              // YYYY-MM-DD
-  mes: String,                                // YYYY-MM (denormalizado para agrupar)
+  fecha: String, // YYYY-MM-DD
+  mes: String, // YYYY-MM (denormalizado para agrupar)
   monto: { type: Number, default: 0 },
   concepto: { type: String, default: '' },
-  user_id: { type: Number, default: null },   // usuario que la cargó (del JWT)
+  user_id: { type: Number, default: null }, // usuario que la cargó (del JWT)
   created_at: String,
   updated_at: String,
 });
@@ -526,8 +549,8 @@ const VentaSistema = mongoose.model('VentaSistema', ventaSistemaSchema);
 const tarjetaSchema = new mongoose.Schema({
   _id: Number,
   tipo: { type: String, enum: ['qr', 'debito', 'credito', 'prepaga', 'mercado_pago'], required: true },
-  fecha: String,                              // YYYY-MM-DD
-  mes: String,                                // YYYY-MM (denormalizado)
+  fecha: String, // YYYY-MM-DD
+  mes: String, // YYYY-MM (denormalizado)
   monto: { type: Number, default: 0 },
   // Quién registró el ingreso. Se elige de la lista de empleados de CajaConfig
   // (la misma que usa la Caja del día), o se escribe a mano si no está en la lista.
@@ -560,8 +583,8 @@ const recordatorioSchema = new mongoose.Schema({
   //   'semanal' → los días de `dias_semana` (0=domingo … 6=sábado), todas las semanas.
   //   'hoy'     → puntual del día en que se creó; se archiva igual que 'unico'.
   tipo_programacion: { type: String, enum: ['unico', 'semanal', 'hoy'], default: 'hoy' },
-  fecha_especifica: { type: String, default: null },   // 'YYYY-MM-DD' (unico / hoy)
-  dias_semana: { type: [Number], default: [] },        // 0-6 (semanal)
+  fecha_especifica: { type: String, default: null }, // 'YYYY-MM-DD' (unico / hoy)
+  dias_semana: { type: [Number], default: [] }, // 0-6 (semanal)
 
   // Cuántas veces reaparece DENTRO de un día en que está activo:
   //   'una_vez'        → solo al iniciar sesión.
@@ -571,7 +594,7 @@ const recordatorioSchema = new mongoose.Schema({
   // La primera aparición del día es siempre al iniciar sesión, sea cual sea el tipo.
   frecuencia_tipo: { type: String, enum: ['una_vez', 'cada_x_horas', 'n_veces', 'horarios_fijos'], default: 'una_vez' },
   frecuencia_valor: { type: Number, default: 1 },
-  horarios: { type: [String], default: [] },           // 'HH:MM'
+  horarios: { type: [String], default: [] }, // 'HH:MM'
 
   // Vínculo opcional. El popup lista estos subrubros, cada uno con link directo.
   rubro_id: { type: Number, default: null },
@@ -610,9 +633,9 @@ const Recordatorio = mongoose.model('Recordatorio', recordatorioSchema);
 const recordatorioEventoSchema = new mongoose.Schema({
   recordatorio_id: { type: Number, required: true },
   usuario_id: { type: Number, required: true },
-  fecha: { type: String, required: true },   // 'YYYY-MM-DD' (día local del negocio)
-  primera_aparicion_at: String,              // ISO
-  mostrado_at: String,                       // ISO de la ÚLTIMA aparición
+  fecha: { type: String, required: true }, // 'YYYY-MM-DD' (día local del negocio)
+  primera_aparicion_at: String, // ISO
+  mostrado_at: String, // ISO de la ÚLTIMA aparición
   apariciones: { type: Number, default: 0 },
   // 'pendiente' = se mostró y el usuario no resolvió nada. Un día ya pasado que quedó
   // en 'pendiente' o 'postergado' cuenta como IGNORADO en el historial.
@@ -635,7 +658,7 @@ const auditSchema = new mongoose.Schema({
   usuario: String,
   user_id: Number,
   accion: { type: String, enum: ['create', 'update', 'delete', 'login', 'logout', 'login_failed'] },
-  recurso: String,           // ej: 'movimiento', 'caja', 'user'
+  recurso: String, // ej: 'movimiento', 'caja', 'user'
   recurso_id: mongoose.Schema.Types.Mixed,
   diff: { type: mongoose.Schema.Types.Mixed, default: null }, // { before, after } o payload
   ip: String,
@@ -645,4 +668,35 @@ auditSchema.index({ recurso: 1, recurso_id: 1 });
 auditSchema.index({ usuario: 1, fecha: -1 });
 const Audit = mongoose.model('Audit', auditSchema);
 
-module.exports = { migrarIndicesCaja, Counter, Local, Rubro, Subrubro, Movimiento, Campo, Categoria, ImportConfig, CajaMovimiento, CajaDescarte, CajaConfig, AppConfig, User, Producto, MovimientoStock, IvaCompra, IvaVenta, IvaConfig, IvaCredito, IvaAjuste, VentaSistema, TarjetaTransaccion, Recordatorio, RecordatorioEvento, Audit, ConceptoSumatoria, MovimientoSumatoria, Banco, MovimientoBanco };
+module.exports = {
+  migrarIndicesCaja,
+  Counter,
+  Local,
+  Rubro,
+  Subrubro,
+  Movimiento,
+  Campo,
+  Categoria,
+  ImportConfig,
+  CajaMovimiento,
+  CajaDescarte,
+  CajaConfig,
+  AppConfig,
+  User,
+  Producto,
+  MovimientoStock,
+  IvaCompra,
+  IvaVenta,
+  IvaConfig,
+  IvaCredito,
+  IvaAjuste,
+  VentaSistema,
+  TarjetaTransaccion,
+  Recordatorio,
+  RecordatorioEvento,
+  Audit,
+  ConceptoSumatoria,
+  MovimientoSumatoria,
+  Banco,
+  MovimientoBanco,
+};

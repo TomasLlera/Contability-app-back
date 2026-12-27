@@ -30,11 +30,9 @@ async function bootstrap() {
   await Subrubro.create({ _id: subB, rubro_id: rubroId, nombre: 'La Galletera' });
 }
 
-const crear = (token, body) =>
-  request(app).post('/api/recordatorios').set('Authorization', `Bearer ${token}`).send(body);
+const crear = (token, body) => request(app).post('/api/recordatorios').set('Authorization', `Bearer ${token}`).send(body);
 
-const pendientes = (token, motivo = 'login') =>
-  request(app).get('/api/recordatorios/pendientes').query({ motivo }).set('Authorization', `Bearer ${token}`);
+const pendientes = (token, motivo = 'login') => request(app).get('/api/recordatorios/pendientes').query({ motivo }).set('Authorization', `Bearer ${token}`);
 
 beforeEach(bootstrap);
 
@@ -86,7 +84,10 @@ describe('Recordatorios · CRUD y permisos', () => {
 
   it('un admin se lo puede asignar a otro usuario creado', async () => {
     const { body } = await crear(adminToken, {
-      titulo: 'Para el cajero', tipo_programacion: 'hoy', alcance: 'personal', usuario_id: viewerId,
+      titulo: 'Para el cajero',
+      tipo_programacion: 'hoy',
+      alcance: 'personal',
+      usuario_id: viewerId,
     });
     expect(body.usuario_id).toBe(viewerId);
 
@@ -148,8 +149,11 @@ describe('Recordatorios · programación semanal', () => {
 
   it('un subrubro borrado se cae de la lista sin romper el popup', async () => {
     await crear(adminToken, {
-      titulo: 'Con hueco', tipo_programacion: 'semanal', dias_semana: [diaSemanaLocal()],
-      rubro_id: rubroId, subrubros_ids: [subA, subB],
+      titulo: 'Con hueco',
+      tipo_programacion: 'semanal',
+      dias_semana: [diaSemanaLocal()],
+      rubro_id: rubroId,
+      subrubros_ids: [subA, subB],
     });
     await Subrubro.deleteOne({ _id: subB });
 
@@ -161,7 +165,10 @@ describe('Recordatorios · programación semanal', () => {
 describe('Recordatorios · "Completado" silencia hasta el día siguiente', () => {
   it('completar lo saca de pendientes aun al reiniciar sesión el mismo día', async () => {
     const { body } = await crear(adminToken, {
-      titulo: 'Controlar caja', tipo_programacion: 'hoy', frecuencia_tipo: 'cada_x_horas', frecuencia_valor: 1,
+      titulo: 'Controlar caja',
+      tipo_programacion: 'hoy',
+      frecuencia_tipo: 'cada_x_horas',
+      frecuencia_valor: 1,
     });
 
     expect(await pendientes(adminToken).then(r => r.body)).toHaveLength(1);
@@ -186,8 +193,12 @@ describe('Recordatorios · "Completado" silencia hasta el día siguiente', () =>
   it('el evento de AYER no silencia el día de hoy', async () => {
     const { body } = await crear(adminToken, { titulo: 'Diario', tipo_programacion: 'semanal', dias_semana: [diaSemanaLocal()] });
     await RecordatorioEvento.create({
-      recordatorio_id: body.id, usuario_id: adminId, fecha: restarDias(hoyLocal(), 1),
-      accion: 'completado', mostrado_at: new Date().toISOString(), apariciones: 1,
+      recordatorio_id: body.id,
+      usuario_id: adminId,
+      fecha: restarDias(hoyLocal(), 1),
+      accion: 'completado',
+      mostrado_at: new Date().toISOString(),
+      apariciones: 1,
     });
 
     expect(await pendientes(adminToken).then(r => r.body)).toHaveLength(1);
@@ -211,16 +222,16 @@ describe('Recordatorios · frecuencia dentro del día', () => {
 
     // Se retrasa la marca de postergación 61 minutos.
     const hace61 = new Date(Date.now() - 61 * 60 * 1000).toISOString();
-    await RecordatorioEvento.updateOne(
-      { recordatorio_id: body.id, usuario_id: adminId },
-      { $set: { accion_at: hace61, mostrado_at: hace61 } }
-    );
+    await RecordatorioEvento.updateOne({ recordatorio_id: body.id, usuario_id: adminId }, { $set: { accion_at: hace61, mostrado_at: hace61 } });
     expect(await pendientes(adminToken, 'intervalo').then(r => r.body)).toHaveLength(1);
   });
 
   it("'cada_x_horas' respeta el intervalo", async () => {
     const { body } = await crear(adminToken, {
-      titulo: 'Cada 3h', tipo_programacion: 'hoy', frecuencia_tipo: 'cada_x_horas', frecuencia_valor: 3,
+      titulo: 'Cada 3h',
+      tipo_programacion: 'hoy',
+      frecuencia_tipo: 'cada_x_horas',
+      frecuencia_valor: 3,
     });
     await pendientes(adminToken, 'login');
     expect(await pendientes(adminToken, 'intervalo').then(r => r.body)).toHaveLength(0);
@@ -232,7 +243,7 @@ describe('Recordatorios · frecuencia dentro del día', () => {
     expect(await pendientes(adminToken, 'intervalo').then(r => r.body)).toHaveLength(1);
   });
 
-  it("el login siempre lo muestra, aunque la frecuencia todavía no lo pida", async () => {
+  it('el login siempre lo muestra, aunque la frecuencia todavía no lo pida', async () => {
     await crear(adminToken, { titulo: 'Al entrar', tipo_programacion: 'hoy', frecuencia_tipo: 'cada_x_horas', frecuencia_valor: 12 });
     await pendientes(adminToken, 'login');
     expect(await pendientes(adminToken, 'intervalo').then(r => r.body)).toHaveLength(0);
@@ -289,11 +300,11 @@ describe('Recordatorios · archivado automático del día único', () => {
 });
 
 describe('Recordatorios · consulta manual (botón de la campana)', () => {
-  const hoyDia = (token) => request(app).get('/api/recordatorios/hoy').set('Authorization', `Bearer ${token}`);
+  const hoyDia = token => request(app).get('/api/recordatorios/hoy').set('Authorization', `Bearer ${token}`);
 
   it('devuelve los del día las veces que haga falta, sin importar la frecuencia', async () => {
     await crear(adminToken, { titulo: 'Hacer pedidos', tipo_programacion: 'hoy', frecuencia_tipo: 'una_vez' });
-    await pendientes(adminToken, 'login');   // ya se mostró: /pendientes no lo devuelve más
+    await pendientes(adminToken, 'login'); // ya se mostró: /pendientes no lo devuelve más
 
     expect(await pendientes(adminToken, 'intervalo').then(r => r.body)).toHaveLength(0);
     expect(await hoyDia(adminToken).then(r => r.body)).toHaveLength(1);
@@ -337,25 +348,32 @@ describe('Recordatorios · checklist de subrubros', () => {
   const marcar = (id, subrubro_id, hecho) =>
     request(app).post(`/api/recordatorios/${id}/item`).set('Authorization', `Bearer ${adminToken}`).send({ subrubro_id, hecho });
 
-  const crearConSubs = () => crear(adminToken, {
-    titulo: 'Hacer pedidos', tipo_programacion: 'hoy',
-    rubro_id: rubroId, subrubros_ids: [subA, subB], subrubros_prioritarios_ids: [subB],
-  });
+  const crearConSubs = () =>
+    crear(adminToken, {
+      titulo: 'Hacer pedidos',
+      tipo_programacion: 'hoy',
+      rubro_id: rubroId,
+      subrubros_ids: [subA, subB],
+      subrubros_prioritarios_ids: [subB],
+    });
 
   it('guarda los prioritarios y los devuelve primero', async () => {
     const { body } = await crearConSubs();
     expect(body.subrubros_prioritarios_ids).toEqual([subB]);
 
     const [rec] = await pendientes(adminToken).then(r => r.body);
-    expect(rec.subrubros.map(s => s.id)).toEqual([subB, subA]);   // el prioritario primero
+    expect(rec.subrubros.map(s => s.id)).toEqual([subB, subA]); // el prioritario primero
     expect(rec.subrubros.find(s => s.id === subB).prioritario).toBe(true);
     expect(rec.subrubros.find(s => s.id === subA).prioritario).toBe(false);
   });
 
   it('descarta prioritarios que no estén entre los subrubros vinculados', async () => {
     const { body } = await crear(adminToken, {
-      titulo: 'X', tipo_programacion: 'hoy',
-      rubro_id: rubroId, subrubros_ids: [subA], subrubros_prioritarios_ids: [subA, subB],
+      titulo: 'X',
+      tipo_programacion: 'hoy',
+      rubro_id: rubroId,
+      subrubros_ids: [subA],
+      subrubros_prioritarios_ids: [subA, subB],
     });
     expect(body.subrubros_prioritarios_ids).toEqual([subA]);
   });
@@ -367,7 +385,10 @@ describe('Recordatorios · checklist de subrubros', () => {
     expect(on.status).toBe(200);
     expect(on.body.items_hechos).toEqual([subA]);
 
-    const [rec] = await request(app).get('/api/recordatorios/hoy').set('Authorization', `Bearer ${adminToken}`).then(r => r.body);
+    const [rec] = await request(app)
+      .get('/api/recordatorios/hoy')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .then(r => r.body);
     expect(rec.items_hechos).toEqual([subA]);
 
     const off = await marcar(body.id, subA, false);
@@ -389,19 +410,31 @@ describe('Recordatorios · checklist de subrubros', () => {
 
   it('el checklist es por usuario y por día', async () => {
     const { body } = await crear(adminToken, {
-      titulo: 'Compartido', tipo_programacion: 'semanal', dias_semana: [diaSemanaLocal()],
-      rubro_id: rubroId, subrubros_ids: [subA, subB],
+      titulo: 'Compartido',
+      tipo_programacion: 'semanal',
+      dias_semana: [diaSemanaLocal()],
+      rubro_id: rubroId,
+      subrubros_ids: [subA, subB],
     });
     await marcar(body.id, subA, true);
 
-    const [delViewer] = await request(app).get('/api/recordatorios/hoy').set('Authorization', `Bearer ${viewerToken}`).then(r => r.body);
+    const [delViewer] = await request(app)
+      .get('/api/recordatorios/hoy')
+      .set('Authorization', `Bearer ${viewerToken}`)
+      .then(r => r.body);
     expect(delViewer.items_hechos).toEqual([]);
 
     // El de ayer tampoco lo contamina.
     await RecordatorioEvento.create({
-      recordatorio_id: body.id, usuario_id: adminId, fecha: restarDias(hoyLocal(), 1), items_hechos: [subA, subB],
+      recordatorio_id: body.id,
+      usuario_id: adminId,
+      fecha: restarDias(hoyLocal(), 1),
+      items_hechos: [subA, subB],
     });
-    const [deHoy] = await request(app).get('/api/recordatorios/hoy').set('Authorization', `Bearer ${adminToken}`).then(r => r.body);
+    const [deHoy] = await request(app)
+      .get('/api/recordatorios/hoy')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .then(r => r.body);
     expect(deHoy.items_hechos).toEqual([subA]);
   });
 });
@@ -415,9 +448,9 @@ describe('Recordatorios · hora de vuelta (unitario)', () => {
   it("'horarios_fijos' devuelve el próximo horario posterior a la hora actual", () => {
     const rec = { frecuencia_tipo: 'horarios_fijos', horarios: ['09:00', '13:00', '18:00'] };
     expect(proximaVuelta(rec, HH(8, 30))).toBe('09:00');
-    expect(proximaVuelta(rec, HH(9))).toBe('13:00');      // el de las 9 ya se consumió
+    expect(proximaVuelta(rec, HH(9))).toBe('13:00'); // el de las 9 ya se consumió
     expect(proximaVuelta(rec, HH(14))).toBe('18:00');
-    expect(proximaVuelta(rec, HH(18))).toBe(null);        // no vuelve más hoy
+    expect(proximaVuelta(rec, HH(18))).toBe(null); // no vuelve más hoy
   });
 
   it("'cada_x_horas' suma el intervalo, y devuelve null si cruza la medianoche", () => {
@@ -453,8 +486,12 @@ describe('Recordatorios · historial', () => {
     await pendientes(adminToken, 'login');
     await request(app).post(`/api/recordatorios/${body.id}/completar`).set('Authorization', `Bearer ${adminToken}`);
     await RecordatorioEvento.create({
-      recordatorio_id: body.id, usuario_id: viewerId, fecha: restarDias(hoyLocal(), 2),
-      accion: 'pendiente', mostrado_at: new Date().toISOString(), apariciones: 3,
+      recordatorio_id: body.id,
+      usuario_id: viewerId,
+      fecha: restarDias(hoyLocal(), 2),
+      accion: 'pendiente',
+      mostrado_at: new Date().toISOString(),
+      apariciones: 3,
     });
 
     const res = await request(app).get('/api/recordatorios/historial').set('Authorization', `Bearer ${adminToken}`);
