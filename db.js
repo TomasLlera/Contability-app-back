@@ -160,7 +160,7 @@ async function recomputarVencimientosSubrubro(subId) {
   const sub = await Subrubro.findById(iid).lean();
   if (!sub) return 0;
   const facturas = await Movimiento.find(
-    { subrubro_id: iid, tipo: 'factura', pagado: { $ne: true }, fecha: { $exists: true, $ne: null, $ne: '' } },
+    { subrubro_id: iid, tipo: 'factura', pagado: { $ne: true }, fecha: { $nin: [null, ''] } },
     { _id: 1, fecha: 1, fecha_vencimiento: 1 }
   ).lean();
 

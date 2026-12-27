@@ -35,7 +35,7 @@ async function main() {
     subrubro_id: { $in: subs.map(s => s._id) },
     tipo: 'factura',
     pagado: { $ne: true },
-    fecha: { $exists: true, $ne: null, $ne: '' },
+    fecha: { $nin: [null, ''] },
   };
   if (!recompute) {
     baseFilter.$or = [{ fecha_vencimiento: null }, { fecha_vencimiento: { $exists: false } }];
