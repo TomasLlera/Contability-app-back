@@ -1,5 +1,7 @@
 const asyncHandler = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+// Express reconoce un manejador de errores por sus 4 argumentos: `next` no se usa pero tiene que estar.
+// eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
   // Archivo subido por encima del límite de multer.
   if (err.code === 'LIMIT_FILE_SIZE') {

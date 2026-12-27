@@ -360,7 +360,7 @@ router.post(
 
     // ordered:false + tolerancia a E11000: el índice único sobre movimiento_id es la
     // garantía final ante una carrera exacta; el duplicado perdedor se ignora.
-    let creados = 0;
+    let creados;
     try {
       const r = await CajaMovimiento.bulkWrite(ops, { ordered: false });
       creados = r.upsertedCount || 0;

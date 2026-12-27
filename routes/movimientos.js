@@ -551,13 +551,13 @@ function parseDate(val) {
   if (!str) return null;
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
   // DD/MM/AAAA o DD-MM-AAAA
-  const m4 = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  const m4 = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
   if (m4) return `${m4[3]}-${m4[2].padStart(2, '0')}-${m4[1].padStart(2, '0')}`;
   // DD/MM/AA o DD-MM-AA (año 2 dígitos)
-  const m2 = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2})$/);
+  const m2 = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2})$/);
   if (m2) return `${2000 + parseInt(m2[3])}-${m2[2].padStart(2, '0')}-${m2[1].padStart(2, '0')}`;
   // DD-MON-AAAA o DD-MON-AA  (ej: "15-mar-25", "5/abr/2025")
-  const mMon = str.match(/^(\d{1,2})[-\/\s]([a-záéíóúA-ZÁÉÍÓÚ]+)[-\/\s](\d{2,4})$/);
+  const mMon = str.match(/^(\d{1,2})[-/\s]([a-záéíóúA-ZÁÉÍÓÚ]+)[-/\s](\d{2,4})$/);
   if (mMon) {
     const month = MESES_ES[mMon[2].toLowerCase().substring(0, 3)];
     if (month) {
@@ -576,13 +576,13 @@ function parsePartialDate(val) {
   // Primero intentar parseDate: si tiene año completo, no es fecha parcial
   if (parseDate(val)) return null;
   // DD-MON sin año: "15-mar", "5/abr"
-  const m1 = s.match(/^(\d{1,2})[-\/\s]([a-záéíóú]+)\s*$/);
+  const m1 = s.match(/^(\d{1,2})[-/\s]([a-záéíóú]+)\s*$/);
   if (m1) {
     const month = MESES_ES[m1[2].substring(0, 3)];
     if (month) return { day: parseInt(m1[1]), month };
   }
   // DD/MM sin año: "15/03" o "15-03"
-  const m2 = s.match(/^(\d{1,2})[-\/](\d{1,2})$/);
+  const m2 = s.match(/^(\d{1,2})[-/](\d{1,2})$/);
   if (m2) return { day: parseInt(m2[1]), month: parseInt(m2[2]) };
   return null;
 }

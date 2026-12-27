@@ -27,7 +27,9 @@ async function migrate() {
   for (const c of colNames) {
     try {
       await db.collection(c).drop();
-    } catch {}
+    } catch {
+      // drop() falla si la colección no existe: no hay nada que limpiar.
+    }
   }
   console.log('Colecciones limpiadas');
 
