@@ -1,138 +1,90 @@
-# Contability App — Backend
+# Kontia — Backend
 
-API REST de la aplicación de contabilidad **CA-Gestión / Contability**. Gestiona
-locales, rubros, subrubros y movimientos (facturas, pagos, notas, ajustes), con
-importación/exportación de Excel, caja, stock, IVA, alertas por email y auditoría
-completa de mutaciones.
+[![CI](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml/badge.svg)](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml)
 
-- **Producción:** https://contability-app-back.onrender.com
-- **Frontend:** https://contability-app-front.vercel.app
+> **Resumen en español.** Kontia es una app de gestión contable para comercios: proveedores y sus facturas, pagos, caja diaria con varios bancos, IVA, ventas y tarjetas, stock y reportes en Excel. Este repositorio es la API (Node.js, Express y MongoDB). Hoy la usan dos comercios reales, cada uno con su propia instancia. Tiene 438 tests automáticos y un CI que corre lint, formato y tests en cada pull request.
+
+Kontia is the REST API behind an accounting and cash-management app for small retail businesses. It is in daily use by two businesses, each running its own instance (backend + database).
+
+<!-- SCREENSHOTS: add 2–3 images or a GIF here (Caja del Día, a supplier ledger, the IVA summary). Use demo data only. -->
+
+## The problem
+
+A small shop usually tracks supplier invoices in one spreadsheet, the cash register in another, and taxes in a third. Payments get recorded twice or not at all, nobody knows what is due this week, and closing the month means reconciling everything by hand.
+
+Kontia keeps one source of truth: each supplier account (_subrubro_) holds its invoices and payments, and the daily cash register (_Caja del Día_) is kept in sync with it automatically. A payment made from either side shows up in both, in the right bank, on the day it really happened.
+
+## Features
+
+- **Supplier ledgers** — invoices, payments, credit notes and adjustments per account; a payment is applied to the oldest open invoices first (FIFO); custom fields per category; search; Excel import with duplicate detection, and Excel export.
+- **Due dates** — computed from each account's rule (N days after the invoice, a weekday, or a day of the month); upcoming payments can be paid early from the cash register.
+- **Receivables** — accounts of type _deuda_ for money owed to the business.
+- **Daily cash register** — income, expenses and pending items per day; confirming a pending item records the payment in its ledger (with optional discount → credit note, or a partial amount); opening balance, charts and an integrity check between cash register and ledgers.
+- **Multiple banks** — every transfer belongs to a bank, a bank balance per day, and transfers between own banks that never count as income or expense.
+- **Running totals** (_sumatorias_) — accounts that only accumulate amounts by concept (e.g. owner withdrawals), optionally mirrored in the cash register.
+- **IVA (VAT)** — purchases imported from the tax authority's Excel export (with dedup), sales, credits and manual adjustments; monthly summary exported to Excel and PDF.
+- **Sales & card register** — daily system sales (receipt vs. invoiced, 21% VAT), card payments by type and employee, and an invoiced-vs-cards comparison.
+- **Reminders** — scheduled pop-ups per user with checklists, complete/postpone actions and history.
+- **Stock** — products, bulk price updates, stock movements, low-stock alerts, Excel import/export and charts.
+- **Reports** — monthly Excel workbooks for accounts, cash register, system sales and cards (formatted currency, colors and in-cell data bars).
+- **Exchange rates** — cached USD quotes from a public API.
+- **Due-date email** — the list of upcoming and overdue invoices, sent on demand to the configured address.
+- **Users & audit** — roles `superadmin`, `admin` and `viewer`; every mutation is stored with user, IP and before/after diff (passwords and tokens redacted).
+- **Backup** — ZIP export with one JSON file per collection, and a validated import (superadmin only, no passwords).
 
 ## Stack
 
-- **Node.js + Express** (puerto `3001`)
-- **MongoDB Atlas** vía **Mongoose**
-- **JWT** para autenticación · **bcryptjs** para hashing
-- **helmet** + **express-rate-limit** para hardening
-- **pino** para logging estructurado (con redacción de campos sensibles)
-- **xlsx** import/export · **pdfkit** para PDFs · **resend** para emails
-- **Jest + supertest + mongodb-memory-server** para tests
+| Piece | Why |
+| --- | --- |
+| **Node.js + Express** | Small, well-known HTTP layer; middleware fits auth, roles and audit. |
+| **MongoDB + Mongoose** | Flexible documents for per-category custom fields; schemas, indexes and validation in one place. |
+| **JWT + bcryptjs** | Stateless sessions (7 days) with a token version to revoke them; hashed passwords. |
+| **helmet + express-rate-limit** | Secure headers and a login limit of 15 attempts per 15 minutes. |
+| **pino** | Structured JSON logs with sensitive fields redacted. |
+| **ExcelJS, xlsx, pdfkit** | The businesses live in Excel: import their files and give reports back in the same format. |
+| **Resend** | Email with the list of upcoming and overdue invoices, sent on demand. |
+| **Jest + supertest + mongodb-memory-server** | API tests over real HTTP against a throwaway in-memory MongoDB. |
+| **ESLint + Prettier + GitHub Actions** | The same checks locally and on every pull request. |
 
-## Requisitos
+## Architecture
 
-- Node.js 20+
-- Una base MongoDB (Atlas o local)
+Requests go through a fixed middleware chain — security headers, CORS, JWT authentication (the user's role and active status are checked against the database, so a deactivated user loses access right away), a role guard and an audit decorator — before reaching one router per resource (21 route files, 161 endpoints plus a public health check). Business rules live in a data-access/service module (`db.js`) over 29 Mongoose models. Writes that can be retried use idempotency keys backed by unique indexes, and the cash register is a mirror of the supplier ledgers kept consistent by idempotent sync functions. The layers, patterns, the full path of a payment, design decisions and known technical debt are in **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** (in Spanish).
 
-## Puesta en marcha
+## Running it locally
+
+**Requirements:** Node.js 20.19 or later and a MongoDB instance (local or Atlas).
 
 ```bash
-cd backend
+git clone https://github.com/TomasLlera/Contability-app-back.git
+cd Contability-app-back
 npm install
-cp .env.example .env   # y completá las variables (ver abajo)
-npm run dev            # nodemon con auto-reload en http://localhost:3001
+cp .env.example .env   # fill in MONGODB_URI and JWT_SECRET (32+ characters)
+npm run dev            # http://localhost:3001 — try GET /api/health
 ```
 
-## Variables de entorno (`.env`)
+On the first login, if the database has no users, a `superadmin` is created from `ADMIN_USER` / `ADMIN_PASSWORD`. All variables are documented in [`.env.example`](.env.example).
 
-| Variable          | Requerida | Descripción                                                        |
-|-------------------|:---------:|--------------------------------------------------------------------|
-| `MONGODB_URI`     |     ✅     | Connection string de MongoDB Atlas                                 |
-| `JWT_SECRET`      |     ✅     | Secreto de **al menos 32 caracteres** (se valida al iniciar)       |
-| `PORT`            |     —     | Puerto del servidor (default `3001`)                               |
-| `ALLOWED_ORIGINS` |     —     | Orígenes CORS separados por coma. Vacío = `*` (solo dev)           |
-| `LOG_LEVEL`       |     —     | Nivel de pino (`info` por default)                                 |
-| `NODE_ENV`        |     —     | `production` recomendado en prod                                   |
-| `ADMIN_USER`      |     —     | Usuario admin a sembrar si la DB no tiene usuarios                 |
-| `ADMIN_PASSWORD`  |     —     | Hash bcrypt del admin a sembrar                                    |
-| `RESEND_API_KEY`  |     —     | Key de Resend para alertas por email                              |
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Server with auto-reload (nodemon). |
+| `npm start` | Server (production). |
+| `npm test` | Full test suite against an in-memory MongoDB. |
+| `npm run coverage` | Tests with a coverage report. |
+| `npm run lint` | ESLint. |
+| `npm run format` / `format:check` | Prettier write / check. |
+| `npm run new-tenant -- <name>` | Prints the secrets for a new business instance (touches no database). |
+| `npm run backup` / `restore` | Dump / restore every collection as JSON. **They connect to the database in `MONGODB_URI`.** |
+| `npm run migrar-bancos -- --dry-run` | Multi-bank migration report (without `--dry-run` it applies it; idempotent). |
 
-El servidor **valida las variables requeridas al arrancar** y aborta si faltan.
+## Tests and quality
 
-## Scripts
+- **438 tests in 33 files**, all passing. They hit the API over HTTP (status codes, permissions, validation) and cover money and dates: payment allocation, cash-register sync, partial payments, VAT, imports, backup and restore.
+- **Coverage:** 80.5% of lines, 76.3% of statements, 76% of functions, 61.8% of branches.
+- **ESLint:** 0 errors. Functions with cyclomatic complexity above 25 are reported as warnings (20 today) and tracked as technical debt.
+- **Prettier** formatting, checked in CI.
+- **CI:** the `verificar` job runs install, lint, format check and tests on every pull request and every push to `main`, which is protected: changes reach it only through pull requests.
+- Tests never read the real `.env`: environment variables are fixed in `tests/env.js` and `dotenv` is stubbed.
 
-```bash
-npm run dev         # nodemon (auto-reload)
-npm start           # node server.js (producción)
-npm test            # jest + mongodb-memory-server (--runInBand)
-npm run test:watch  # jest en modo watch
-npm test -- tests/movimientos.test.js   # un solo archivo
-npm test -- -t "nombre del test"        # un solo test por nombre
-npm run backup      # exporta toda la DB a backups/backup-<ts>.json
-npm run restore -- backups/<archivo>.json [--drop]
-node scripts/migrate.js     # one-shot: importa contability.json legacy a Mongo (destructivo)
-```
+## Author
 
-## Estructura
-
-```
-backend/
-├── server.js            # Entry: Express, JWT middleware, rate-limit, shutdown limpio
-├── db.js                # Toda la lógica de negocio y queries (CRUD, cálculos, dedup)
-├── models.js            # Schemas Mongoose + IDs auto-increment (Counter)
-├── logger.js            # pino con redacción de password/token (fallback a console)
-├── middleware/
-│   ├── errorHandler.js  # async wrapper + handler global
-│   ├── requireAdmin.js  # rol admin
-│   └── audit.js         # registra cada mutación (redacta passwords)
-├── routes/              # una por recurso (ver abajo)
-├── scripts/             # backup.js / restore.js
-└── tests/               # jest + supertest + mongodb-memory-server
-```
-
-## API
-
-Todas las rutas cuelgan de `/api`. Salvo `/api/auth` y `/api/health`, **requieren JWT**
-(header `Authorization: Bearer <token>`).
-
-| Recurso        | Ruta base            | Notas                                        |
-|----------------|----------------------|----------------------------------------------|
-| Health         | `GET /api/health`    | Público, sin JWT. Estado de Mongo + uptime   |
-| Auth           | `/api/auth`          | Login (rate-limited), refresh                |
-| Locales        | `/api/locales`       |                                              |
-| Rubros         | `/api/rubros`        | Incluye import-config de Excel               |
-| Subrubros      | `/api/subrubros`     |                                              |
-| Campos         | `/api/campos`        | Campos custom por rubro                      |
-| Categorías     | `/api/categorias`    | Reglas de cálculo                            |
-| Movimientos    | `/api/movimientos`   | Entidad central. Vencimientos, search, export|
-| Caja           | `/api/caja`          | Subsistema de caja                           |
-| Stock          | `/api/stock`         | Productos + movimientos de stock             |
-| Dashboard      | `/api/dashboard`     | Resúmenes, tendencias, comparaciones         |
-| Config         | `/api/config`        | Singleton `AppConfig` (alertas, dashboard)   |
-| Users          | `/api/users`         | Solo admin                                   |
-| Audit          | `/api/audit`         | Solo admin, paginado                         |
-
-## Modelo de datos
-
-```
-Local → Rubro → Subrubro → Movimiento
-                        ↑
-                   Campo (campos custom por Rubro)
-                   Categoria (reglas de cálculo)
-```
-
-- **Movimiento** es la entidad central (facturas, pagos, notas, ajustes). Soporta
-  pagos vinculados (`facturas_vinculadas_ids`) y campos extra (`campos_extra`).
-- **Producto + MovimientoStock** — subsistema de inventario.
-- **CajaMovimiento + CajaConfig** — subsistema de caja.
-- **AppConfig** — singleton de settings globales (alertas por email, días de
-  anticipación, tablas del dashboard).
-
-## Auth y roles
-
-- Roles: `admin` (acceso total) y `viewer` (solo lectura).
-- Las rutas admin usan el middleware `requireAdmin`.
-- Si no hay usuarios en la DB, se siembra uno desde `ADMIN_USER` / `ADMIN_PASSWORD`.
-- Logins exitosos y fallidos quedan registrados en `Audit`.
-
-## Auditoría
-
-Toda mutación pasa por el middleware `audit(recurso)` y se persiste en la colección
-`Audit`: usuario, IP, acción (`create`/`update`/`delete`/`login`/`login_failed`),
-recurso, `recurso_id` y un `diff` con payload y respuesta (passwords/tokens
-redactados). Consultable en `GET /api/audit` (solo admin).
-
-## Deploy
-
-Desplegado en **Render**. Cada push a `main` dispara el redeploy automático.
-
-> ⚠️ Ocasionalmente Render no redespliega hasta forzarlo desde su dashboard.
+**Tomás Llera** — [GitHub: TomasLlera](https://github.com/TomasLlera) · [LinkedIn: tomas-llera](https://www.linkedin.com/in/tomas-llera)

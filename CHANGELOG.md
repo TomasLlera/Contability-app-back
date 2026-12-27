@@ -2,6 +2,27 @@
 
 ## Sin publicar
 
+### Corrección: facturas sin fecha en el recálculo de vencimientos
+- `recomputarVencimientosSubrubro` (y `scripts/backfill-vencimientos.js`) filtraban
+  con `$ne: null, $ne: ''` en el mismo objeto: la segunda clave pisaba a la primera
+  y las facturas con `fecha: null` entraban al recálculo. Ahora usan
+  `fecha: { $nin: [null, ''] }`. Test nuevo que fallaba antes del cambio.
+
+### Calidad (sin cambios de comportamiento)
+- **Tests:** de 387 a 438. Nuevos tests de backup e import, reportes de registro,
+  IVA con carga manual y permisos de superadmin. Los tests ya no pueden leer el
+  `.env` real (`dotenv` se reemplaza por un stub y `tests/env.js` fija las 11
+  variables, con `RESEND_API_KEY` vacía).
+- **Limpieza:** comentarios que solo repetían el código, separadores y referencias
+  internas; variables y exports sin uso. `migrate.js` pasa a `scripts/migrate.js`.
+  Los dos TODO de tarjetas pasan a issues.
+- **Formato:** Prettier en todo el código (commit en `.git-blame-ignore-revs`).
+- **Estándar:** ESLint (`recommended` + aviso de complejidad > 25), scripts
+  `lint`, `format`, `format:check` y `coverage`, `.editorconfig` y CI con el
+  trabajo `verificar` (lint, formato y tests) en cada pull request y push a `main`.
+- **Documentación:** README en inglés, `docs/ARQUITECTURA.md`, `CONTRIBUTING.md`
+  y `.env.example` con las 11 variables.
+
 ### Multi-banco en Caja del Día y Gráficas
 - Colecciones nuevas `Banco` (nombre, alias, color, predeterminado, activo,
   orden) y `MovimientoBanco` (movimientos entre bancos propios: no son gasto ni
