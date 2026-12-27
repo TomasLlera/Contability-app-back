@@ -59,8 +59,6 @@ function detectHeaderRow(matrix, maxScan = 15) {
   return bestScore >= 2 ? best : 0;
 }
 
-// --- Helpers de parseo ---------------------------------------------------
-
 // Convierte fecha (Date de Excel, serial, o string DD/MM/AAAA o AAAA-MM-DD) a YYYY-MM-DD.
 function parseFecha(value) {
   if (value === undefined || value === null || value === '') return null;
@@ -118,10 +116,6 @@ async function getMapping() {
   return cfg?.mapping || {};
 }
 
-// =========================================================================
-// CONFIG de columnas
-// =========================================================================
-
 // GET /api/iva/config — metadatos de columnas + overrides guardados
 router.get('/config', async (req, res, next) => {
   try {
@@ -147,10 +141,6 @@ router.put('/config', requireAdmin, audit('iva_config'), async (req, res, next) 
     res.json({ ok: true, mapping });
   } catch (err) { next(err); }
 });
-
-// =========================================================================
-// COMPRAS
-// =========================================================================
 
 // GET /api/iva/compras — todas las filas importadas
 router.get('/compras', async (req, res, next) => {
@@ -301,7 +291,6 @@ router.post('/compras', requireAdmin, audit('iva_compra'), async (req, res, next
   } catch (err) { next(err); }
 });
 
-// DELETE /api/iva/compras/:id — borra una fila
 router.delete('/compras/:id', requireAdmin, audit('iva_compra'), async (req, res, next) => {
   try {
     await IvaCompra.findByIdAndDelete(Number(req.params.id));
@@ -317,10 +306,6 @@ router.delete('/compras', requireAdmin, audit('iva_compra_clear'), async (req, r
     res.json({ ok: true, eliminadas: r.deletedCount });
   } catch (err) { next(err); }
 });
-
-// =========================================================================
-// VENTAS (carga manual)
-// =========================================================================
 
 router.get('/ventas', async (req, res, next) => {
   try {
@@ -366,9 +351,6 @@ router.delete('/ventas/:id', requireAdmin, audit('iva_venta'), async (req, res, 
   } catch (err) { next(err); }
 });
 
-// =========================================================================
-// CRÉDITOS FISCALES (carga manual)
-// =========================================================================
 // Se acumulan por mes y se RESTAN del saldo mensual, igual que las percepciones.
 // No provienen de comprobantes: son saldos a favor / pagos a cuenta que el
 // contador carga a mano.
@@ -421,10 +403,6 @@ router.delete('/creditos/:id', requireAdmin, audit('iva_credito'), async (req, r
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
-
-// =========================================================================
-// CRUCE — saldo mensual de IVA
-// =========================================================================
 
 // Una Nota de Crédito de compra resta (no suma) en los totales. Se detecta por el
 // texto "Nota de Crédito" del tipo. Buscar solo "crédito" confundía la "Factura de
@@ -623,9 +601,6 @@ router.get('/resumen', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// =========================================================================
-// AJUSTE MANUAL DEL SALDO MENSUAL
-// =========================================================================
 // El :id de estas rutas es el mes ('YYYY-MM'), que es el _id de IvaAjuste. Se llama
 // `id` (y no `mes`) para que el middleware de auditoría capture el estado previo
 // automáticamente vía MODEL_MAP.

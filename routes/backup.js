@@ -120,7 +120,6 @@ router.get('/export', requireSuperAdmin, asyncHandler(async (req, res) => {
   zip.addFile('README.txt', Buffer.from(README));
   // Volcado canónico para reimportar
   zip.addFile('backup.json', Buffer.from(JSON.stringify({ version: 1, exportedAt: metadata.exportedAt, data }, null, 2)));
-  // Un archivo por sector
   for (const { model, file } of SECTORES) {
     zip.addFile(`${file}.json`, Buffer.from(JSON.stringify(data[model] ?? [], null, 2)));
   }

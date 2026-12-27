@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// --- Counter (auto-increment) ---
+// Counter: IDs numéricos auto-increment.
 const counterSchema = new mongoose.Schema({ _id: String, seq: { type: Number, default: 0 } });
 counterSchema.statics.next = async function (name) {
   const r = await this.findByIdAndUpdate(name, { $inc: { seq: 1 } }, { returnDocument: 'after', upsert: true });
@@ -13,19 +13,16 @@ counterSchema.statics.nextBatch = async function (name, count) {
 };
 const Counter = mongoose.model('Counter', counterSchema);
 
-// --- Local ---
 const Local = mongoose.model('Local', new mongoose.Schema({
   _id: Number, nombre: String, icon: { type: String, default: '🏠' }, created_at: String
 }));
 
-// --- Rubro ---
 const rubroSchema = new mongoose.Schema({
   _id: Number, nombre: String, local_id: Number, icon: String, created_at: String
 });
 rubroSchema.index({ local_id: 1 });
 const Rubro = mongoose.model('Rubro', rubroSchema);
 
-// --- Subrubro ---
 const subrubroSchema = new mongoose.Schema({
   _id: Number, rubro_id: Number, nombre: String,
   monto_base: { type: Number, default: 0 }, icon: String, created_at: String,
@@ -74,7 +71,6 @@ const subrubroSchema = new mongoose.Schema({
 subrubroSchema.index({ rubro_id: 1 });
 const Subrubro = mongoose.model('Subrubro', subrubroSchema);
 
-// --- Movimiento ---
 const movimientoSchema = new mongoose.Schema({
   _id: Number,
   subrubro_id: Number,
@@ -124,7 +120,6 @@ movimientoSchema.index(
 );
 const Movimiento = mongoose.model('Movimiento', movimientoSchema);
 
-// --- Campo de Rubro ---
 const campoSchema = new mongoose.Schema({
   _id: Number, rubro_id: Number, nombre: String,
   tipo: { type: String, default: 'texto' }, orden: { type: Number, default: 0 }
@@ -132,7 +127,7 @@ const campoSchema = new mongoose.Schema({
 campoSchema.index({ rubro_id: 1, orden: 1 });
 const Campo = mongoose.model('Campo', campoSchema);
 
-// --- Categoría (compatibilidad) ---
+// Categoría (se mantiene por compatibilidad).
 const categoriaSchema = new mongoose.Schema({
   _id: Number, rubro_id: Number, nombre: String, operacion: String,
   tipo_calculo: { type: String, default: 'fijo' },
@@ -141,7 +136,6 @@ const categoriaSchema = new mongoose.Schema({
 categoriaSchema.index({ rubro_id: 1 });
 const Categoria = mongoose.model('Categoria', categoriaSchema);
 
-// --- Caja ---
 const cajaSchema = new mongoose.Schema({
   _id: Number,
   fecha: String,
@@ -166,7 +160,7 @@ const cajaSchema = new mongoose.Schema({
   // ese saldo (un documento por día y por banco). null en efectivo y en los pendientes
   // por transferencia todavía sin banco (se asigna al confirmar).
   banco_id: { type: Number, default: null },
-  // --- Descuento por pago (subrubros con aplica_descuento) ---
+  // Descuento por pago (subrubros con aplica_descuento).
   // Al confirmar, `monto` pasa a ser el NETO efectivamente pagado (lo que sale de la
   // caja) y estos campos guardan el detalle para poder mostrarlo y revertirlo:
   descuento: { type: Number, default: 0 },              // monto descontado (0 = sin descuento)
@@ -225,7 +219,6 @@ cajaSchema.index(
 );
 const CajaMovimiento = mongoose.model('CajaMovimiento', cajaSchema);
 
-// --- Sumatoria: conceptos ---
 // Conceptos propios de un subrubro de tipo 'sumatoria' (ej. "Retiro efectivo").
 //   mostrar_en_caja → si se ofrece al cargar desde la Caja del Día. Desde el propio
 //                     subrubro siempre están todos los activos.
@@ -247,7 +240,6 @@ conceptoSumatoriaSchema.index({ subrubro_id: 1, orden: 1 });
 conceptoSumatoriaSchema.index({ subrubro_id: 1, nombre_normalizado: 1 }, { unique: true });
 const ConceptoSumatoria = mongoose.model('ConceptoSumatoria', conceptoSumatoriaSchema);
 
-// --- Sumatoria: cargas ---
 // Cada carga simplemente suma en su subrubro. `origen` se fija al crear y no cambia:
 //   'caja'     → se cargó desde la Caja del Día: tiene `metodo` y un espejo en
 //                CajaMovimiento (caja_mov_id) que descuenta del día como un gasto.
@@ -281,7 +273,6 @@ movimientoSumatoriaSchema.index(
 );
 const MovimientoSumatoria = mongoose.model('MovimientoSumatoria', movimientoSumatoriaSchema);
 
-// --- Bancos ---
 // Cuentas bancarias de la Caja del Día. Solo uno es el predeterminado (el que se
 // preselecciona al elegir transferencia). Un banco con movimientos no se borra: se
 // desactiva (deja de ofrecerse para cargas nuevas, su historial sigue visible).
@@ -298,7 +289,6 @@ const bancoSchema = new mongoose.Schema({
 bancoSchema.index({ orden: 1 });
 const Banco = mongoose.model('Banco', bancoSchema);
 
-// --- Movimientos entre bancos ---
 // Pasar plata entre cuentas propias. NO es gasto ni ingreso: resta del origen y suma
 // al destino. Vive fuera de CajaMovimiento a propósito: así ninguna suma de gastos o
 // ingresos (Caja, Gráficas, reportes, dashboard) puede contarlo por error.
@@ -337,7 +327,6 @@ async function migrarIndicesCaja() {
   return true;
 }
 
-// --- Caja Descarte ---
 // Registra que un vencimiento (movimiento_id) fue descartado por el usuario para
 // una fecha puntual (la que estaba viendo en la Caja del Día). El auto-sync lo
 // consulta para NO recrear ese ítem ese mismo día — pero al otro día, sin descarte
@@ -352,7 +341,6 @@ const cajaDescarteSchema = new mongoose.Schema({
 cajaDescarteSchema.index({ movimiento_id: 1, fecha: 1 }, { unique: true });
 const CajaDescarte = mongoose.model('CajaDescarte', cajaDescarteSchema);
 
-// --- Caja Config ---
 const CajaConfig = mongoose.model('CajaConfig', new mongoose.Schema({
   _id: { type: String, default: 'main' },
   empleados: [{ nombre: String }],
@@ -361,7 +349,6 @@ const CajaConfig = mongoose.model('CajaConfig', new mongoose.Schema({
   dias_anticipacion_caja: { type: Number, default: 3 }, // días hacia adelante para mostrar vencimientos
 }));
 
-// --- Import Config ---
 const ImportConfig = mongoose.model('ImportConfig', new mongoose.Schema({
   rubro_id: { type: Number, unique: true },
   mapping: mongoose.Schema.Types.Mixed,
@@ -369,7 +356,6 @@ const ImportConfig = mongoose.model('ImportConfig', new mongoose.Schema({
   updated_at: String
 }));
 
-// --- User ---
 const User = mongoose.model('User', new mongoose.Schema({
   _id: Number,
   usuario: { type: String, unique: true },
@@ -384,7 +370,7 @@ const User = mongoose.model('User', new mongoose.Schema({
   created_at: String,
 }));
 
-// --- App Config (configuración global de la app) ---
+// App Config: configuración global de la app.
 const AppConfig = mongoose.model('AppConfig', new mongoose.Schema({
   _id: { type: String, default: 'main' },
   email_alertas: { type: String, default: '' },
@@ -395,7 +381,6 @@ const AppConfig = mongoose.model('AppConfig', new mongoose.Schema({
   dashboard_tablas: { type: [Number], default: [] },
 }));
 
-// --- Stock ---
 const productoSchema = new mongoose.Schema({
   _id: Number,
   nombre: String,
@@ -434,7 +419,7 @@ const movStockSchema = new mongoose.Schema({
 movStockSchema.index({ producto_id: 1, fecha: -1 });
 const MovimientoStock = mongoose.model('MovimientoStock', movStockSchema);
 
-// --- IVA: Compras (importadas desde Excel — columnas tipo AFIP) ---
+// IVA: compras importadas desde Excel, con columnas tipo AFIP.
 const ivaCompraSchema = new mongoose.Schema({
   _id: Number,
   fecha: String,                                 // YYYY-MM-DD (col "Fecha")
@@ -464,7 +449,7 @@ ivaCompraSchema.index({ lote: 1 });
 ivaCompraSchema.index({ dedup_key: 1 });
 const IvaCompra = mongoose.model('IvaCompra', ivaCompraSchema);
 
-// --- IVA: Config de mapeo de columnas (singleton) ---
+// IVA: config de mapeo de columnas (singleton).
 const IvaConfig = mongoose.model('IvaConfig', new mongoose.Schema({
   _id: { type: String, default: 'main' },
   // overrides { campoInterno: 'Nombre exacto de la columna en el Excel' }
@@ -472,7 +457,7 @@ const IvaConfig = mongoose.model('IvaConfig', new mongoose.Schema({
   updated_at: String,
 }));
 
-// --- IVA: Ventas (carga manual diaria) ---
+// IVA: ventas (carga manual diaria).
 const ivaVentaSchema = new mongoose.Schema({
   _id: Number,
   fecha: String,                              // YYYY-MM-DD
@@ -485,7 +470,6 @@ ivaVentaSchema.index({ mes: 1 });
 ivaVentaSchema.index({ fecha: 1 });
 const IvaVenta = mongoose.model('IvaVenta', ivaVentaSchema);
 
-// --- IVA: Créditos fiscales (carga manual) ---
 // Saldos a favor / pagos a cuenta que no vienen de un comprobante de compra
 // (saldo técnico del período anterior, retenciones sufridas, etc.). Se acumulan
 // por mes y se RESTAN del saldo mensual, igual que las percepciones.
@@ -501,7 +485,6 @@ ivaCreditoSchema.index({ mes: 1 });
 ivaCreditoSchema.index({ fecha: 1 });
 const IvaCredito = mongoose.model('IvaCredito', ivaCreditoSchema);
 
-// --- IVA: Ajuste manual del saldo mensual ---
 // Un documento por mes (_id = 'YYYY-MM'). Solo existe si alguien pisó a mano el
 // saldo calculado: guarda el valor manual, el calculado que había en ese momento
 // (para comparar y restaurar) y quién/cuándo lo hizo. Sin documento, el mes usa
@@ -515,7 +498,7 @@ const ivaAjusteSchema = new mongoose.Schema({
 });
 const IvaAjuste = mongoose.model('IvaAjuste', ivaAjusteSchema);
 
-// --- Registro: Venta Sistema (ventas propias, carga diaria) ---
+// Registro: Venta Sistema (ventas propias, carga diaria).
 const ventaSistemaSchema = new mongoose.Schema({
   _id: Number,
   // 'ticket' = venta sin comprobante fiscal, 'facturado' = factura emitida. Solo lo
@@ -539,7 +522,6 @@ ventaSistemaSchema.index({ mes: 1, tipo: 1 });
 ventaSistemaSchema.index({ fecha: 1 });
 const VentaSistema = mongoose.model('VentaSistema', ventaSistemaSchema);
 
-// --- Registro: Tarjetas (QR / débito / crédito / prepaga / Mercado Pago) ---
 // Cada documento es un ingreso del día por un tipo de pago, atribuido a un empleado.
 const tarjetaSchema = new mongoose.Schema({
   _id: Number,
@@ -552,7 +534,7 @@ const tarjetaSchema = new mongoose.Schema({
   empleado: { type: String, default: '' },
   user_id: { type: Number, default: null },
 
-  // --- Infraestructura reservada (NO usar todavía) --------------------------
+  // Infraestructura reservada (NO usar todavía).
   // TODO: implementar cálculo de retenciones cuando se active. La idea es que cada
   // tipo de tarjeta tenga un % de retención bancaria configurable y que el neto sea
   // monto - (monto * retencion_pct / 100). Hoy ambos campos quedan en null y ningún
@@ -572,7 +554,6 @@ tarjetaSchema.index({ fecha: 1 });
 tarjetaSchema.index({ mes: 1, empleado: 1 });
 const TarjetaTransaccion = mongoose.model('TarjetaTransaccion', tarjetaSchema);
 
-// --- Recordatorios ---
 // Memos operativos que aparecen como popup en el Dashboard: avisos de pedidos a
 // proveedores, tareas recurrentes, notas del día.
 const recordatorioSchema = new mongoose.Schema({
@@ -625,7 +606,6 @@ recordatorioSchema.index({ activo: 1, archivado: 1 });
 recordatorioSchema.index({ alcance: 1, usuario_id: 1 });
 const Recordatorio = mongoose.model('Recordatorio', recordatorioSchema);
 
-// --- Recordatorio: evento diario ---
 // UN documento por (recordatorio, usuario, día). Es la memoria de qué se mostró y qué
 // hizo el usuario: vive en la base y no en el navegador, así que cerrar sesión y
 // volver a entrar el mismo día respeta lo ya completado.
@@ -655,7 +635,6 @@ recordatorioEventoSchema.index({ recordatorio_id: 1, usuario_id: 1, fecha: 1 }, 
 recordatorioEventoSchema.index({ fecha: -1 });
 const RecordatorioEvento = mongoose.model('RecordatorioEvento', recordatorioEventoSchema);
 
-// --- Audit Log ---
 const auditSchema = new mongoose.Schema({
   _id: Number,
   fecha: { type: String, default: () => new Date().toISOString() },

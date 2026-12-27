@@ -12,7 +12,6 @@ const { hoyLocal } = require('../utils/tz');
 const now = () => hoyLocal();
 const withId = doc => doc ? { ...doc, id: doc._id } : doc;
 
-// GET /api/stock/productos
 router.get('/productos', async (req, res, next) => {
   try {
     const productos = await Producto.find({ activo: true }).lean();
@@ -24,7 +23,6 @@ router.get('/productos', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/stock/productos
 router.post('/productos', requireAdmin, audit('producto'), async (req, res, next) => {
   try {
     const { nombre, codigo_barra, categoria, descripcion, unidad, precio_costo, iva, precio_venta, stock_actual, stock_minimo, subrubro_id } = req.body;
@@ -45,7 +43,6 @@ router.post('/productos', requireAdmin, audit('producto'), async (req, res, next
   } catch (err) { next(err); }
 });
 
-// PUT /api/stock/productos/bulk-precio
 router.put('/productos/bulk-precio', requireAdmin, audit('producto_bulk_precio'), async (req, res, next) => {
   try {
     const { ids, campo, tipo, valor } = req.body;
@@ -79,7 +76,6 @@ router.put('/productos/bulk-precio', requireAdmin, audit('producto_bulk_precio')
   } catch (err) { next(err); }
 });
 
-// PUT /api/stock/productos/:id
 router.put('/productos/:id', requireAdmin, audit('producto'), async (req, res, next) => {
   try {
     const allowed = ['nombre', 'codigo_barra', 'categoria', 'descripcion', 'unidad', 'precio_costo', 'iva', 'precio_venta', 'stock_minimo', 'subrubro_id'];
@@ -102,7 +98,6 @@ router.delete('/productos/:id', requireAdmin, audit('producto'), async (req, res
   } catch (err) { next(err); }
 });
 
-// GET /api/stock/movimientos/:productoId
 router.get('/movimientos/:productoId', async (req, res, next) => {
   try {
     const movs = await MovimientoStock.find({ producto_id: Number(req.params.productoId) }).sort({ fecha: -1, _id: -1 }).lean();

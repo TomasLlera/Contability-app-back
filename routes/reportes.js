@@ -20,7 +20,7 @@ async function enviarWorkbook(res, wb, filename) {
 }
 
 // GET /api/reportes/subrubros-mensual/:rubroId?mes=YYYY-MM&subrubroId=&orden=
-// Excel de análisis mes-a-mes de subrubros (S1): saldo anterior/actual, diferencia,
+// Excel de análisis mes-a-mes de subrubros: saldo anterior/actual, diferencia,
 // % cambio, tendencia, con barras de datos como gráfico de evolución.
 router.get('/subrubros-mensual/:rubroId', asyncHandler(async (req, res) => {
   const mes = esMesValido(req.query.mes) ? req.query.mes : mesActualStr();
@@ -118,7 +118,6 @@ router.get('/subrubros-mensual/:rubroId', asyncHandler(async (req, res) => {
   await enviarWorkbook(res, wb, `analisis_${safe}_${mes}.xlsx`);
 }));
 
-// ── S2 · Historial de Caja mensual ──────────────────────────────────────────
 const CAJA_TIPO_LABEL = {
   saldo_inicial: 'Saldo inicial', saldo_cuenta: 'Saldo cuenta',
   ingreso_extra: 'Ingreso', empleado: 'Empleado', gasto: 'Gasto',
@@ -206,7 +205,6 @@ router.get('/caja-mensual', asyncHandler(async (req, res) => {
 
   const wb = nuevoWorkbook();
 
-  // ── Hoja 1: Resumen ──
   const wsR = wb.addWorksheet('Resumen');
   let r = escribirTitulo(wsR, `Caja — Resumen de ${nombreMes(mes)}`, `Comparado con ${nombreMes(mesAnterior)}`, 5);
   escribirHeader(wsR, r, ['Concepto', 'Mes actual', 'Mes anterior', 'Diferencia', '% Cambio']);
@@ -227,7 +225,6 @@ router.get('/caja-mensual', asyncHandler(async (req, res) => {
   [2, 3, 4].forEach(c => { wsR.getColumn(c).width = 18; });
   wsR.getColumn(5).width = 12;
 
-  // ── Hoja 2: Detalle día a día ──
   const wsD = wb.addWorksheet('Detalle');
   let d = escribirTitulo(wsD, `Caja — Detalle de ${nombreMes(mes)}`, 'Movimientos día a día con saldo acumulado', 6);
   escribirHeader(wsD, d, ['Fecha', 'Concepto', 'Tipo', 'Método', 'Ingreso', 'Egreso', 'Saldo acumulado', 'Banco']);
@@ -266,7 +263,6 @@ router.get('/caja-mensual', asyncHandler(async (req, res) => {
   wsD.getColumn(4).width = 14; [5, 6, 7].forEach(c => { wsD.getColumn(c).width = 16; });
   wsD.getColumn(8).width = 18;
 
-  // ── Hoja: Movimientos entre bancos (solo si hubo alguno en el mes) ──
   if (movsBanco.length) {
     const wsB = wb.addWorksheet('Entre bancos');
     let b = escribirTitulo(wsB, `Movimientos entre bancos — ${nombreMes(mes)}`, 'No son gasto ni ingreso: pasan plata de una cuenta propia a otra', 5);
@@ -285,7 +281,6 @@ router.get('/caja-mensual', asyncHandler(async (req, res) => {
     wsB.getColumn(4).width = 16; wsB.getColumn(5).width = 36;
   }
 
-  // ── Hoja 3: Comparativas (quincena y mes) ──
   const wsC = wb.addWorksheet('Comparativas');
   let c = escribirTitulo(wsC, 'Caja — Comparativas', `${nombreMes(mes)} vs ${nombreMes(mesAnterior)}`, 5);
 
@@ -308,8 +303,6 @@ router.get('/caja-mensual', asyncHandler(async (req, res) => {
 
   await enviarWorkbook(res, wb, `caja_${mes}.xlsx`);
 }));
-
-// ── S3 · Registro de Ventas Sistema y Tarjetas (rango de meses) ──────────────
 
 // Lista de meses 'YYYY-MM' entre desde y hasta (inclusive).
 function mesesRango(desde, hasta) {
@@ -358,7 +351,6 @@ router.get('/ventas-sistema', asyncHandler(async (req, res) => {
   const wb = nuevoWorkbook();
   const sub = meses.length === 1 ? nombreMes(desde) : `${nombreMes(desde)} — ${nombreMes(hasta)}`;
 
-  // ── Hoja 1: Resumen mensual ──
   const wsR = wb.addWorksheet('Resumen mensual');
   const HEAD = ['Mes', 'Ticket', 'Facturado', 'IVA 21% (facturado)', 'Total', 'Cantidad', 'Promedio diario', 'Dif. vs mes ant.', '% Cambio', 'Tendencia'];
   let r = escribirTitulo(wsR, 'Ventas por sistema — Resumen mensual', sub, HEAD.length);
@@ -409,7 +401,6 @@ router.get('/ventas-sistema', asyncHandler(async (req, res) => {
   else wsR.getRow(r).getCell(1).value = 'Sin ventas en el período';
   wsR.getColumn(1).width = 18; [2, 3, 4, 5, 7, 8].forEach(c => { wsR.getColumn(c).width = 18; }); wsR.getColumn(6).width = 12; wsR.getColumn(9).width = 12; wsR.getColumn(10).width = 16;
 
-  // ── Hoja 2: Detalle ──
   const wsD = wb.addWorksheet('Detalle');
   let d = escribirTitulo(wsD, 'Ventas por sistema — Detalle', sub, 5);
   escribirHeader(wsD, d, ['Tipo', 'Fecha', 'Mes', 'Concepto', 'Monto']); d++;
@@ -459,7 +450,6 @@ router.get('/tarjetas', asyncHandler(async (req, res) => {
   const nTipos = TARJETA_TIPOS.length;
   const colTotal = 2 + nTipos; // columna del Total en las hojas por tipo
 
-  // ── Hoja 1: Resumen mensual por tipo ──
   const wsR = wb.addWorksheet('Resumen por tipo');
   const HEAD = ['Mes', ...TARJETA_TIPOS.map(t => t.label), 'Total', 'Dif. vs mes ant.', '% Cambio'];
   let r = escribirTitulo(wsR, 'Tarjetas — Resumen mensual por tipo', sub, HEAD.length);
@@ -494,7 +484,6 @@ router.get('/tarjetas', asyncHandler(async (req, res) => {
   else wsR.getRow(r).getCell(1).value = 'Sin transacciones en el período';
   wsR.getColumn(1).width = 18; for (let c = 2; c <= HEAD.length; c++) wsR.getColumn(c).width = c === HEAD.length ? 12 : 16;
 
-  // ── Hoja 2: Acumulado por empleado ──
   const detalleTxs = txs.filter(t => t.mes >= desde); // excluye el mes base
   const wsE = wb.addWorksheet('Por empleado');
   let e = escribirTitulo(wsE, 'Tarjetas — Acumulado por empleado', sub, colTotal);
@@ -520,7 +509,6 @@ router.get('/tarjetas', asyncHandler(async (req, res) => {
   else wsE.getRow(e).getCell(1).value = 'Sin transacciones en el período';
   wsE.getColumn(1).width = 24; for (let c = 2; c <= colTotal; c++) wsE.getColumn(c).width = 16;
 
-  // ── Hoja 3: Detalle ──
   const wsD = wb.addWorksheet('Detalle');
   let d = escribirTitulo(wsD, 'Tarjetas — Detalle', sub, 4);
   escribirHeader(wsD, d, ['Fecha', 'Tipo', 'Empleado', 'Monto']); d++;

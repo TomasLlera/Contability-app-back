@@ -22,7 +22,7 @@ async function main() {
   await mongoose.connect(uri);
   console.log(`Conectado a Mongo${dry ? ' (DRY RUN)' : ''}`);
 
-  // --- 1) Deduplicar por movimiento_id (incluye confirmados) ---
+  // 1) Deduplicar por movimiento_id (incluye confirmados).
   const items = await CajaMovimiento.find({ movimiento_id: { $ne: null } }).sort({ _id: 1 }).lean();
   const porMov = new Map();
   for (const it of items) {
@@ -46,7 +46,7 @@ async function main() {
     console.log(`Borrados: ${r.deletedCount}`);
   }
 
-  // --- 2) Dropear el índice viejo no-único, si existe ---
+  // 2) Dropear el índice viejo no-único, si existe.
   const coll = mongoose.connection.db.collection('cajamovimientos');
   const idx = await coll.indexes();
   const viejo = idx.find(i => i.name === 'movimiento_id_1' && !i.unique);

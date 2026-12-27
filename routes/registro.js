@@ -26,8 +26,6 @@ const ivaDe = (total) => round2((total || 0) * IVA_ALICUOTA);
 // existen: un peso es ruido de redondeo, no una venta sin registrar.
 const TOLERANCIA = 1;
 
-// --- Helpers de parseo/fechas ---------------------------------------------
-
 // Normaliza a YYYY-MM-DD. Acepta 'YYYY-MM-DD' o DD/MM/AAAA. null si es inválida.
 function parseFecha(value) {
   if (!value) return null;
@@ -145,10 +143,6 @@ function bloquesSemana(dias) {
   }
   return out;
 }
-
-// =========================================================================
-// VENTA SISTEMA
-// =========================================================================
 
 // Las ventas cargadas antes de que existiera el tipo no lo tienen guardado, y .lean()
 // devuelve el documento crudo (no aplica los defaults de mongoose): se leen como
@@ -295,7 +289,6 @@ router.get('/ventas-sistema/mes/:mes', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/registro/ventas-sistema
 router.post('/ventas-sistema', requireAdmin, audit('venta_sistema'), async (req, res, next) => {
   try {
     const fecha = parseFecha(req.body.fecha);
@@ -318,7 +311,6 @@ router.post('/ventas-sistema', requireAdmin, audit('venta_sistema'), async (req,
   } catch (err) { next(err); }
 });
 
-// PUT /api/registro/ventas-sistema/:id
 router.put('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async (req, res, next) => {
   try {
     const upd = { updated_at: nowTs() };
@@ -345,7 +337,6 @@ router.put('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async (r
   } catch (err) { next(err); }
 });
 
-// DELETE /api/registro/ventas-sistema/:id
 router.delete('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async (req, res, next) => {
   try {
     const venta = await VentaSistema.findByIdAndDelete(Number(req.params.id));
@@ -353,10 +344,6 @@ router.delete('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
-
-// =========================================================================
-// TARJETAS
-// =========================================================================
 
 // Totales por tipo a partir de una lista de transacciones. Siempre devuelve las 5
 // claves (aunque estén en 0) para que el front pueda renderizar las 5 columnas fijas.
@@ -462,7 +449,6 @@ router.get('/tarjetas/mes/:mes', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/registro/tarjetas
 router.post('/tarjetas', requireAdmin, audit('tarjeta'), async (req, res, next) => {
   try {
     const tipo = (req.body.tipo || '').toString().trim().toLowerCase();
@@ -485,7 +471,6 @@ router.post('/tarjetas', requireAdmin, audit('tarjeta'), async (req, res, next) 
   } catch (err) { next(err); }
 });
 
-// PUT /api/registro/tarjetas/:id
 router.put('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, next) => {
   try {
     const upd = { updated_at: nowTs() };
@@ -512,7 +497,6 @@ router.put('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, nex
   } catch (err) { next(err); }
 });
 
-// DELETE /api/registro/tarjetas/:id
 router.delete('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, next) => {
   try {
     const tx = await TarjetaTransaccion.findByIdAndDelete(Number(req.params.id));
@@ -520,10 +504,6 @@ router.delete('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, 
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
-
-// =========================================================================
-// COMPARATIVA MENSUAL — Facturado vs Tarjetas
-// =========================================================================
 
 // GET /api/registro/comparativa-ventas/:mes  (mes = 'YYYY-MM')
 //

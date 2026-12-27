@@ -146,7 +146,6 @@ describe('S8 · Backup export/import', () => {
   beforeEach(bootstrap);
 
   it('exporta un ZIP y lo reimporta restaurando datos', async () => {
-    // Export
     const exp = await request(app)
       .get('/api/backup/export')
       .set('Authorization', `Bearer ${superToken}`)
