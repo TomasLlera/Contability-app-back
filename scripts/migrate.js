@@ -7,7 +7,7 @@ async function migrate() {
   const uri = process.env.MONGODB_URI;
   if (!uri) { console.error('ERROR: MONGODB_URI no definida en .env'); process.exit(1); }
 
-  const dataPath = path.join(__dirname, 'contability.json');
+  const dataPath = path.join(__dirname, '..', 'contability.json');
   if (!fs.existsSync(dataPath)) { console.error('ERROR: contability.json no encontrado'); process.exit(1); }
 
   const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));

@@ -24,8 +24,6 @@ const POSTERGAR_MS = 60 * 60 * 1000;
 const TIPOS_PROGRAMACION = ['unico', 'semanal', 'hoy'];
 const TIPOS_FRECUENCIA = ['una_vez', 'cada_x_horas', 'n_veces', 'horarios_fijos'];
 
-// --- Helpers de horarios ---------------------------------------------------
-
 // 'HH:MM' → minutos desde medianoche. null si no es un horario válido.
 function hhmmAMinutos(s) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '').trim());
@@ -55,7 +53,7 @@ function horariosDe(rec) {
   return [];
 }
 
-// --- Programación: ¿este recordatorio corresponde a este día? ---------------
+// Programación: ¿este recordatorio corresponde a este día?
 
 function activoEnFecha(rec, fecha) {
   if (!rec.activo || rec.archivado) return false;
@@ -119,7 +117,7 @@ function proximaVuelta(rec, ahoraMin) {
   return sig != null ? minutosAHhmm(sig) : null;
 }
 
-// --- Frecuencia: ¿toca mostrarlo AHORA? -------------------------------------
+// Frecuencia: ¿toca mostrarlo AHORA?
 
 /**
  * @param evento  estado de hoy para este usuario (null = todavía no se mostró)
@@ -150,8 +148,6 @@ function tocaMostrar(rec, evento, { motivo, ahora, ahoraMin }) {
   const ultimaMin = evento.mostrado_at ? minutosDelDiaLocal(new Date(evento.mostrado_at)) : -1;
   return horariosDe(rec).some(h => h <= ahoraMin && h > ultimaMin);
 }
-
-// --- Saneado del payload ----------------------------------------------------
 
 async function sanitizar(body = {}, { esAlta, user }) {
   const out = {};
@@ -312,7 +308,6 @@ function conEstadoDelDia(recs, eventoDe, ahoraMin) {
   }));
 }
 
-// --- Rutas ------------------------------------------------------------------
 // Crear/editar/borrar exige admin (o superadmin), igual que el resto de la
 // configuración. Ver, completar y postergar los puede hacer cualquier usuario
 // autenticado —incluido `viewer`—: son acciones sobre su propia vista, no mutaciones

@@ -28,12 +28,11 @@ function filtrosDe(q) {
   };
 }
 
-// --- Lista de subrubros sumatoria (menú lateral, filtros del resumen general) ---
+// Lista de subrubros sumatoria (menú lateral, filtros del resumen general).
 router.get('/subrubros', asyncHandler(async (req, res) => {
   res.json(await db.getSubrubrosSumatoria());
 }));
 
-// --- Resumen general (todos los subrubros sumatoria) ---
 // GET /api/sumatorias/resumen-general?mes|desde&hasta&subrubros=1,2&conceptos=retiro efectivo,...&origen=
 router.get('/resumen-general', asyncHandler(async (req, res) => {
   const { mes, desde, hasta, origen } = filtrosDe(req.query);
@@ -44,7 +43,6 @@ router.get('/resumen-general', asyncHandler(async (req, res) => {
   }));
 }));
 
-// --- Cargas por id ---
 router.get('/movimientos/:id', asyncHandler(async (req, res) => {
   res.json(await db.getMovimientoSumatoria(req.params.id));
 }));
@@ -57,7 +55,6 @@ router.delete('/movimientos/:id', requireAdmin, audit('sumatoria_movimiento'), a
   res.json(await db.deleteMovimientoSumatoria(req.params.id));
 }));
 
-// --- Conceptos por id ---
 router.put('/conceptos/:id', requireAdmin, audit('sumatoria_concepto'), asyncHandler(async (req, res) => {
   res.json(await db.updateConceptoSumatoria(req.params.id, req.body || {}));
 }));
@@ -67,7 +64,6 @@ router.delete('/conceptos/:id', requireAdmin, audit('sumatoria_concepto'), async
   res.json(await db.deleteConceptoSumatoria(req.params.id));
 }));
 
-// --- Por subrubro ---
 router.get('/:subrubroId/conceptos', asyncHandler(async (req, res) => {
   res.json(await db.getConceptosSumatoria(req.params.subrubroId));
 }));

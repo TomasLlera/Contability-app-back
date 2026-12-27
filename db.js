@@ -167,7 +167,7 @@ async function recomputarVencimientosSubrubro(subId) {
   const ops = [];
   for (const m of facturas) {
     const venc = calcularVencimientoSub(m.fecha, sub) || null;
-    if ((m.fecha_vencimiento || null) === venc) continue; // sin cambios
+    if ((m.fecha_vencimiento || null) === venc) continue;
     ops.push({ updateOne: { filter: { _id: m._id }, update: { $set: { fecha_vencimiento: venc } } } });
   }
   if (ops.length) await Movimiento.bulkWrite(ops, { ordered: false });
@@ -572,7 +572,6 @@ async function syncCajaPago(pago, sub, activo) {
   }
 }
 
-// --- BANCOS ------------------------------------------------------------------
 // Multi-banco de la Caja del Día. Todo lo que es transferencia (gastos, ingresos,
 // empleados, pagos de subrubros, cargas de sumatoria) lleva `banco_id`; el saldo en
 // cuenta es un 'saldo_cuenta' por día y por banco. Los movimientos entre bancos
@@ -681,7 +680,6 @@ async function validarMovimientoBanco({ fecha, banco_origen_id, banco_destino_id
   return { fecha, banco_origen_id: o, banco_destino_id: d, monto: r2(n) };
 }
 
-// --- SUMATORIA ---------------------------------------------------------------
 // Subrubros de tipo 'sumatoria': cada carga simplemente suma, por concepto. Viven
 // en sus propias colecciones (ConceptoSumatoria / MovimientoSumatoria) para que no
 // entren en ningún cálculo de facturas, saldos, deuda, IVA ni dashboard.
@@ -871,7 +869,6 @@ async function cargaConNombres(movId) {
 }
 
 const db = {
-  // --- LOCALES ---
   async getLocales() {
     return withIds(await Local.find().sort({ nombre: 1 }).lean());
   },
@@ -902,7 +899,6 @@ const db = {
     await Local.findByIdAndDelete(iid);
   },
 
-  // --- RUBROS ---
   async getRubros(localId) {
     const filter = localId !== undefined ? { local_id: Number(localId) } : {};
     return withIds(await Rubro.find(filter).sort({ nombre: 1 }).lean());
@@ -936,7 +932,6 @@ const db = {
     return Rubro.findById(Number(id)).lean();
   },
 
-  // --- IMPORT CONFIGS ---
   async getImportConfig(rubroId) {
     return ImportConfig.findOne({ rubro_id: Number(rubroId) }).lean();
   },
@@ -946,7 +941,6 @@ const db = {
     return cfg;
   },
 
-  // --- CAMPOS ---
   async getCampos(rubroId) {
     return withIds(await Campo.find({ rubro_id: Number(rubroId) }).sort({ orden: 1 }).lean());
   },
@@ -963,7 +957,6 @@ const db = {
     await Campo.findByIdAndDelete(Number(id));
   },
 
-  // --- CATEGORIAS ---
   async getCategorias(rubroId) {
     return withIds(await Categoria.find({ rubro_id: Number(rubroId) }).lean());
   },
@@ -978,7 +971,6 @@ const db = {
     await Categoria.findByIdAndDelete(Number(id));
   },
 
-  // --- SUBRUBROS ---
   async getSubrubros(rubroId) {
     return withIds(await Subrubro.find({ rubro_id: Number(rubroId) }).sort({ nombre: 1 }).lean());
   },
@@ -1177,7 +1169,6 @@ const db = {
     return Subrubro.findById(Number(id)).lean();
   },
 
-  // --- MOVIMIENTOS ---
   // `opts` acota el período mostrado, de forma excluyente:
   //   { anio, mes }     → ese mes completo
   //   { desde, hasta }  → rango de fechas ISO (cualquiera de los dos es opcional)
@@ -1262,7 +1253,6 @@ const db = {
     if (!venc && tipoFinal === 'factura' && fecha) {
       venc = calcularVencimientoSub(fecha, sub);
     }
-    // Validación de método_pago
     let metodo = normalizarMetodoPago(metodo_pago);
     const id = await Counter.next('movimientos');
     // documento (factura/remito) solo tiene sentido para tipo='factura'. En un
@@ -1505,7 +1495,7 @@ const db = {
     return { deleted: deletedCount + huerfanos + sumatorias };
   },
 
-  async crearPagoVinculado(subrubroId, { fecha, monto_pago, tipo = 'pago', facturas_vinculadas_ids = [], concepto_diferencia = 'Diferencia', campos_extra = {}, metodo_pago = null, banco_id = null, caja_mov_id = null, percepcion_iva = 0, ingresos_brutos = 0, idempotency_key = null }) {
+  async crearPagoVinculado(subrubroId, { fecha, monto_pago, tipo = 'pago', facturas_vinculadas_ids = [], campos_extra = {}, metodo_pago = null, banco_id = null, caja_mov_id = null, percepcion_iva = 0, ingresos_brutos = 0, idempotency_key = null }) {
     const sub = await Subrubro.findById(Number(subrubroId));
     if (!sub) throw errorNoEncontrado('Subrubro no encontrado');
     if (sub.tipo_subrubro === 'sumatoria') throw errorSubrubroSumatoria(sub);
@@ -1578,7 +1568,7 @@ const db = {
     return creado;
   },
 
-  async actualizarPagoVinculado(movId, { fecha, monto_pago, facturas_vinculadas_ids = [], concepto_diferencia = 'Diferencia', campos_extra = {}, metodo_pago, banco_id, percepcion_iva, ingresos_brutos }) {
+  async actualizarPagoVinculado(movId, { fecha, monto_pago, facturas_vinculadas_ids = [], campos_extra = {}, metodo_pago, banco_id, percepcion_iva, ingresos_brutos }) {
     const mov = await Movimiento.findById(Number(movId));
     if (!mov) throw errorNoEncontrado('Movimiento no encontrado');
     validarMovimiento({ fecha, pago: monto_pago });
@@ -1750,7 +1740,6 @@ const db = {
       .sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento));
   },
 
-  // --- IMPORT BATCH ---
   async findOrCreateSubrubroForImport(rubroId, nombre) {
     const n = nombre.trim();
     let sub = await Subrubro.findOne({ rubro_id: Number(rubroId), nombre: { $regex: new RegExp(`^${escaparRegex(n)}$`, 'i') } }).lean();
@@ -1994,7 +1983,7 @@ const db = {
     }).sort((a, b) => b.saldo - a.saldo);
   },
 
-  // Análisis mes-a-mes de los subrubros de un rubro (S1). Para el mes objetivo
+  // Análisis mes-a-mes de los subrubros de un rubro. Para el mes objetivo
   // `mes` (YYYY-MM) devuelve, por subrubro: saldo (deuda acumulada) al cierre del
   // mes anterior y del mes actual, facturado/pagado del mes, diferencia, % de cambio
   // y tendencia. `subrubroId` opcional restringe a un solo subrubro.
@@ -2048,7 +2037,6 @@ const db = {
     return { mes, mesAnterior, subrubros };
   },
 
-  // --- BANCOS ---
   async getBancos() {
     const bancos = await Banco.find().sort({ orden: 1, _id: 1 }).lean();
     const usos = await Promise.all(bancos.map(b => usosBanco(b._id)));
@@ -2129,7 +2117,6 @@ const db = {
     return { ok: true, id: b._id, nombre: b.nombre };
   },
 
-  // --- SALDO EN CUENTA POR BANCO ---
   // Guarda los saldos de `fecha`: [{ banco_id, monto }]. Monto vacío/null = borrar el
   // saldo de ese banco ese día. Un saldo viejo sin banco (anterior a la migración) del
   // mismo día se reemplaza por los nuevos.
@@ -2196,7 +2183,6 @@ const db = {
     };
   },
 
-  // --- MOVIMIENTOS ENTRE BANCOS ---
   async getMovimientosBanco({ desde, hasta } = {}) {
     const f = {};
     if (desde || hasta) {
@@ -2252,7 +2238,7 @@ const db = {
     return { ok: true, id: actual._id };
   },
 
-  // --- GRÁFICAS DE CAJA (agregado en Mongo, por período y banco) ---
+  // Gráficas de Caja: agregado en Mongo, por período y banco.
   // vista: 'dia' | 'mes' | 'anio'. `bancos` (ids) filtra lo que es transferencia:
   // gastos por transferencia, saldos y su variación. Efectivo y especiales no cambian.
   // Con todos los bancos los totales son los de antes (mismo criterio que la vieja
@@ -2358,13 +2344,11 @@ const db = {
     return { vista, desde, hasta, periodos };
   },
 
-  // --- SUMATORIA: subrubros ---
   async getSubrubrosSumatoria() {
     const subs = await Subrubro.find({ tipo_subrubro: 'sumatoria' }, { nombre: 1, rubro_id: 1, icon: 1 }).sort({ nombre: 1 }).lean();
     return withIds(subs);
   },
 
-  // --- SUMATORIA: conceptos ---
   async getConceptosSumatoria(subrubroId) {
     const sub = await getSubrubroSumatoria(subrubroId);
     const [conceptos, usos] = await Promise.all([
@@ -2458,7 +2442,6 @@ const db = {
     return { ok: true, eliminado: true, desactivado: false, id: c._id, nombre: c.nombre };
   },
 
-  // --- SUMATORIA: cargas ---
   async getMovimientosSumatoria(subrubroId, filtros = {}) {
     const sub = await getSubrubroSumatoria(subrubroId);
     const filtro = filtroSumatoria({ ...filtros, subrubroIds: [sub._id] });
@@ -2701,11 +2684,7 @@ const db = {
 };
 
 module.exports = db;
-module.exports.calcularProximoVencimiento = calcularProximoVencimiento;
-module.exports.calcularProximoDiaSemana = calcularProximoDiaSemana;
 module.exports.calcularProximoDiaMes = calcularProximoDiaMes;
 module.exports.calcularVencimientoSub = calcularVencimientoSub;
-module.exports.recomputarVencimientosSubrubro = recomputarVencimientosSubrubro;
 module.exports.computeSaldosFacturas = computeSaldosFacturas;
-module.exports.computeAplicaciones = computeAplicaciones;
 module.exports.resolverBanco = resolverBanco;

@@ -59,7 +59,7 @@ npm test -- tests/movimientos.test.js   # un solo archivo
 npm test -- -t "nombre del test"        # un solo test por nombre
 npm run backup      # exporta toda la DB a backups/backup-<ts>.json
 npm run restore -- backups/<archivo>.json [--drop]
-node migrate.js     # one-shot: importa contability.json legacy a Mongo (destructivo)
+node scripts/migrate.js     # one-shot: importa contability.json legacy a Mongo (destructivo)
 ```
 
 ## Estructura

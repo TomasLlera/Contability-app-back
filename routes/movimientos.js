@@ -77,7 +77,6 @@ router.delete('/:subrubroId/movimientos', requireAdmin, audit('movimientos_bulk'
   res.json(await db.clearMovimientos(req.params.subrubroId));
 }));
 
-// Export Excel
 router.get('/export/:subrubroId', async (req, res) => {
   try {
     const { desde, hasta } = req.query;
@@ -106,7 +105,6 @@ router.get('/export/:subrubroId', async (req, res) => {
       }
     }
 
-    // Filtrar por rango
     const movs = todosMovs.filter(m => {
       if (!m.fecha) return !desde && !hasta;
       if (desde && m.fecha < desde) return false;
@@ -157,7 +155,6 @@ router.get('/export/:subrubroId', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// Import Excel
 router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movimientos_import'), async (req, res) => {
   try {
     const rubroId = Number(req.params.rubroId);
@@ -336,7 +333,6 @@ router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movi
   }
 });
 
-// --- Helpers ---
 function expandirCeldasFusionadas(sheet) {
   const merges = sheet['!merges'] || [];
   for (const merge of merges) {

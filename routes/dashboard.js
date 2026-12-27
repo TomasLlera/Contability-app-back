@@ -103,7 +103,7 @@ async function aggRango(desde, hasta) {
 }
 
 // Comparativas de dashboard: quincena (días 1-15) y mes a la fecha vs mes anterior.
-// Alimenta las alertas del dashboard (S3).
+// Alimenta las alertas del dashboard.
 router.get('/comparativa', asyncHandler(async (req, res) => {
   const { cy, cm, dd } = hoyPartes();     // cm: 1-12 · dd: día del mes actual
 

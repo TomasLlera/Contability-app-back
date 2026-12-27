@@ -3,7 +3,7 @@ const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const XLSX = require('xlsx');
 const app = require('../server');
-const { IvaCompra, IvaVenta, IvaConfig, User } = require('../models');
+const { IvaCompra, IvaConfig, User } = require('../models');
 
 setupTestDb();
 

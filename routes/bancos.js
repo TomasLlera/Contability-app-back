@@ -8,7 +8,7 @@ const { audit } = require('../middleware/audit');
 // Bancos de la Caja del Día (multi-banco) y movimientos entre bancos propios.
 // Ver db.js, sección BANCOS.
 
-// --- Movimientos entre bancos (antes de /:id) ---
+// Movimientos entre bancos (antes de /:id).
 // GET /api/bancos/movimientos?desde=&hasta=
 router.get('/movimientos', asyncHandler(async (req, res) => {
   res.json(await db.getMovimientosBanco({ desde: req.query.desde, hasta: req.query.hasta }));
@@ -27,7 +27,6 @@ router.delete('/movimientos/:id', requireAdmin, audit('movimiento_banco'), async
   res.json(await db.deleteMovimientoBanco(req.params.id));
 }));
 
-// --- Bancos ---
 router.get('/', asyncHandler(async (req, res) => {
   res.json(await db.getBancos());
 }));

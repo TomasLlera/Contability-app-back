@@ -58,7 +58,7 @@ async function traerCotizaciones() {
 }
 
 // GET /api/cotizaciones — dólar (por casa) y euro, compra/venta. `?refresh=1` saltea el caché.
-router.get('/', async (req, res, next) => {
+router.get('/', async (req, res) => {
   try {
     const ahora = Date.now();
     if (!req.query.refresh && cache && cache.expira > ahora) {

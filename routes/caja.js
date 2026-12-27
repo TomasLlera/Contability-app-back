@@ -57,13 +57,11 @@ const CAMPOS_SALDO = {
   facturas_vinculadas_ids: 1, pagado: 1, concepto: 1, metodo_pago: 1, documento: 1,
 };
 
-// GET /api/caja/config
 router.get('/config', asyncHandler(async (req, res) => {
   const cfg = await CajaConfig.findById('main').lean();
   res.json(cfg || { empleados: [], proveedores: [], rubros_sync: [], dias_anticipacion_caja: 3 });
 }));
 
-// PUT /api/caja/config
 router.put('/config', requireAdmin, audit('caja_config'), asyncHandler(async (req, res) => {
   const { empleados, proveedores, rubros_sync, dias_anticipacion_caja } = req.body;
   const upd = { empleados, proveedores };
@@ -609,7 +607,6 @@ const conceptoManual = (tipo, concepto) =>
     ? concepto.toLocaleUpperCase('es-AR')
     : concepto;
 
-// POST /api/caja
 router.post('/', requireAdmin, audit('caja'), asyncHandler(async (req, res) => {
   const { fecha, tipo, monto, metodo, subrubro_id, es_especial, movimiento_id, confirmado, idempotency_key } = req.body;
   const concepto = movimiento_id ? req.body.concepto : conceptoManual(tipo, req.body.concepto);
@@ -967,7 +964,6 @@ router.put('/:id/boleta', requireAdmin, audit('caja_boleta'), asyncHandler(async
   res.json({ ok: true, factura, saldo, item: actualizado ? withId(actualizado) : null });
 }));
 
-// PUT /api/caja/:id
 router.put('/:id', requireAdmin, audit('caja'), asyncHandler(async (req, res) => {
   const { fecha, tipo, concepto, monto, metodo, subrubro_id, es_especial, confirmado, pago_mov_id } = req.body;
   const actual = await CajaMovimiento.findById(Number(req.params.id)).lean();

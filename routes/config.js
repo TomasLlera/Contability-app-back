@@ -60,7 +60,6 @@ async function sendVencimientosEmail(to, vencimientos) {
   });
 }
 
-// GET /api/config
 router.get('/', async (req, res, next) => {
   try {
     const cfg = await db.getConfig();
@@ -68,7 +67,6 @@ router.get('/', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// PUT /api/config
 router.put('/', requireAdmin, audit('app_config'), async (req, res, next) => {
   try {
     const allowed = ['email_alertas', 'alertas_activas', 'dias_anticipacion', 'dashboard_tablas'];
@@ -92,4 +90,3 @@ router.post('/test-email', requireAdmin, async (req, res, next) => {
 });
 
 module.exports = router;
-module.exports.sendVencimientosEmail = sendVencimientosEmail;

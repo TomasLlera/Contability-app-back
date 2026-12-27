@@ -3,7 +3,7 @@ const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const XLSX = require('xlsx');
 const app = require('../server');
-const { User, Counter, Local, Rubro, Subrubro, Movimiento, CajaMovimiento, CajaConfig, AppConfig, Producto, Recordatorio } = require('../models');
+const { User, Counter, Local, Rubro, Subrubro, CajaMovimiento, CajaConfig, AppConfig, Producto, Recordatorio } = require('../models');
 const { hoyLocal, sumarDias } = require('../utils/tz');
 
 setupTestDb();
