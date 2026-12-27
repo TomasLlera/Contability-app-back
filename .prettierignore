@@ -1,0 +1,8 @@
+node_modules/
+coverage/
+backups/
+package-lock.json
+.env
+.env.*
+contability.json
+*.md
