@@ -1,4 +1,23 @@
-const { Counter, Local, Rubro, Subrubro, Movimiento, Campo, Categoria, ImportConfig, AppConfig, CajaMovimiento, CajaDescarte, CajaConfig, Producto, Recordatorio, ConceptoSumatoria, MovimientoSumatoria, Banco, MovimientoBanco } = require('./models');
+const {
+  Counter,
+  Local,
+  Rubro,
+  Subrubro,
+  Movimiento,
+  Campo,
+  Categoria,
+  ImportConfig,
+  AppConfig,
+  CajaMovimiento,
+  CajaDescarte,
+  CajaConfig,
+  Producto,
+  Recordatorio,
+  ConceptoSumatoria,
+  MovimientoSumatoria,
+  Banco,
+  MovimientoBanco,
+} = require('./models');
 const logger = require('./logger');
 const { hoyLocal, esFechaValida, sumarDias: sumarDiasISO } = require('./utils/tz');
 
@@ -27,7 +46,10 @@ function validarMovimiento({ tipo, fecha, fecha_vencimiento, monto, pago }) {
   if (fecha_vencimiento != null && fecha_vencimiento !== '' && !esFechaValida(fecha_vencimiento)) {
     throw errorValidacion(`Fecha de vencimiento inválida: ${fecha_vencimiento}`);
   }
-  for (const [nombre, v] of [['monto', monto], ['pago', pago]]) {
+  for (const [nombre, v] of [
+    ['monto', monto],
+    ['pago', pago],
+  ]) {
     if (v == null || v === '') continue;
     const n = Number(v);
     if (!Number.isFinite(n)) throw errorValidacion(`El ${nombre} debe ser un número`);
@@ -125,7 +147,10 @@ function calcularProximoDiaMes(fechaStr, diaMes) {
   // Si el día objetivo ya pasó este mes, saltar al mes siguiente.
   if (target < emisionDia) {
     mes += 1;
-    if (mes > 11) { mes = 0; anio += 1; }
+    if (mes > 11) {
+      mes = 0;
+      anio += 1;
+    }
   }
   // Último día del mes destino: día 0 del mes siguiente.
   const ultimoDia = new Date(anio, mes + 1, 0).getDate();
@@ -174,15 +199,15 @@ async function recomputarVencimientosSubrubro(subId) {
   return ops.length;
 }
 
-const withId = doc => doc ? { ...doc, id: doc._id } : doc;
+const withId = doc => (doc ? { ...doc, id: doc._id } : doc);
 const withIds = arr => arr.map(withId);
 
 // Texto del usuario usado dentro de una expresión regular: se escapa. Sin esto,
 // "Frutas (A)" no coincidía consigo mismo, "*" rompía con 500 y un patrón como
 // "(a+)+$" en la búsqueda forzaba backtracking sobre toda la colección.
-const escaparRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escaparRegex = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const r2 = (n) => Math.round((n || 0) * 100) / 100;
+const r2 = n => Math.round((n || 0) * 100) / 100;
 
 // Calcula el SALDO pendiente de cada factura del subrubro a partir de la lista
 // completa de movimientos, y además la TRAZA de cómo se llegó a ese saldo: qué
@@ -239,8 +264,12 @@ function computeAplicaciones(movs) {
       // Viaja la fecha/método de la contraparte: el desglose de una factura debe
       // poder listar un pago aunque ese pago haya quedado fuera del período mostrado.
       porFactura.get(f._id).push({
-        mov_id: pago._id, monto: aplicar, tipo: pago.tipo, explicito,
-        fecha: pago.fecha || null, metodo_pago: pago.metodo_pago || null,
+        mov_id: pago._id,
+        monto: aplicar,
+        tipo: pago.tipo,
+        explicito,
+        fecha: pago.fecha || null,
+        metodo_pago: pago.metodo_pago || null,
       });
       porPago.get(pago._id).aplicado.push({ mov_id: f._id, monto: aplicar, explicito, fecha: f.fecha || null });
     }
@@ -281,7 +310,7 @@ async function recalcularPagos(subrubroId) {
   for (const m of movs) {
     if (m.tipo !== 'factura') continue;
     bulkOps.push({
-      updateOne: { filter: { _id: m._id }, update: { $set: { pagado: (saldo.get(m._id) || 0) <= 0.005 } } }
+      updateOne: { filter: { _id: m._id }, update: { $set: { pagado: (saldo.get(m._id) || 0) <= 0.005 } } },
     });
   }
   if (bulkOps.length > 0) await Movimiento.bulkWrite(bulkOps);
@@ -298,10 +327,7 @@ async function recalcularPagos(subrubroId) {
 async function syncPendientesCaja(movs, saldos) {
   const facIds = movs.filter(m => m.tipo === 'factura').map(m => m._id);
   if (!facIds.length) return;
-  const pend = await CajaMovimiento.find(
-    { movimiento_id: { $in: facIds }, confirmado: false },
-    { monto: 1, movimiento_id: 1 },
-  ).lean();
+  const pend = await CajaMovimiento.find({ movimiento_id: { $in: facIds }, confirmado: false }, { monto: 1, movimiento_id: 1 }).lean();
   const borrar = [];
   const ops = [];
   for (const p of pend) {
@@ -433,14 +459,12 @@ async function syncCajaRemito(mov, sub, esRemito) {
 // `soloMovimientos`: el subrubro sigue existiendo (se vacían sus movimientos), así
 // que solo se limpia lo que apunta a los movimientos.
 async function limpiarReferencias({ subIds = [], rubroIds = [], soloMovimientos = false }) {
-  const movIds = subIds.length
-    ? (await Movimiento.find({ subrubro_id: { $in: subIds } }, { _id: 1 }).lean()).map(m => m._id)
-    : [];
+  const movIds = subIds.length ? (await Movimiento.find({ subrubro_id: { $in: subIds } }, { _id: 1 }).lean()).map(m => m._id) : [];
   if (movIds.length) {
     await CajaMovimiento.deleteMany({ movimiento_id: { $in: movIds }, confirmado: false });
     await CajaMovimiento.updateMany(
       { $or: [{ movimiento_id: { $in: movIds } }, { pago_mov_id: { $in: movIds } }, { nc_mov_id: { $in: movIds } }] },
-      { $set: { movimiento_id: null, pago_mov_id: null, nc_mov_id: null, subrubro_id: null } },
+      { $set: { movimiento_id: null, pago_mov_id: null, nc_mov_id: null, subrubro_id: null } }
     );
     await CajaDescarte.deleteMany({ movimiento_id: { $in: movIds } });
   }
@@ -448,11 +472,7 @@ async function limpiarReferencias({ subIds = [], rubroIds = [], soloMovimientos 
     await CajaMovimiento.updateMany({ subrubro_id: { $in: subIds } }, { $set: { subrubro_id: null } });
     await Producto.updateMany({ subrubro_id: { $in: subIds } }, { $set: { subrubro_id: null } });
     await Recordatorio.updateMany({}, { $pull: { subrubros_ids: { $in: subIds }, subrubros_prioritarios_ids: { $in: subIds } } });
-    await CajaConfig.updateOne(
-      { _id: 'main' },
-      { $set: { 'proveedores.$[p].subrubro_id': null } },
-      { arrayFilters: [{ 'p.subrubro_id': { $in: subIds } }] },
-    );
+    await CajaConfig.updateOne({ _id: 'main' }, { $set: { 'proveedores.$[p].subrubro_id': null } }, { arrayFilters: [{ 'p.subrubro_id': { $in: subIds } }] });
   }
   if (rubroIds.length) {
     await Recordatorio.updateMany({ rubro_id: { $in: rubroIds } }, { $set: { rubro_id: null } });
@@ -492,13 +512,20 @@ async function reabrirItemCaja(cajaId) {
       monto = saldo;
     }
   }
-  await CajaMovimiento.updateOne({ _id: item._id }, {
-    $set: {
-      confirmado: false, monto,
-      descuento: 0, descuento_pct: null, monto_bruto: null,
-      pago_mov_id: null, nc_mov_id: null,
-    },
-  });
+  await CajaMovimiento.updateOne(
+    { _id: item._id },
+    {
+      $set: {
+        confirmado: false,
+        monto,
+        descuento: 0,
+        descuento_pct: null,
+        monto_bruto: null,
+        pago_mov_id: null,
+        nc_mov_id: null,
+      },
+    }
+  );
   return CajaMovimiento.findById(item._id).lean();
 }
 
@@ -512,10 +539,7 @@ async function syncItemDePagoCaja(pago) {
     set.metodo = pago.metodo_pago;
     set.banco_id = pago.metodo_pago === 'transferencia' ? (pago.banco_id ?? null) : null;
   }
-  await CajaMovimiento.updateOne(
-    { _id: Number(pago.caja_mov_id), pago_mov_id: Number(pago._id), confirmado: true },
-    { $set: set },
-  );
+  await CajaMovimiento.updateOne({ _id: Number(pago.caja_mov_id), pago_mov_id: Number(pago._id), confirmado: true }, { $set: set });
 }
 
 // Espeja en la Caja del Día un pago registrado desde un Subrubro (sincronización
@@ -546,7 +570,7 @@ async function syncCajaPago(pago, sub, activo) {
     // Un pago sin método definido cae a 'efectivo' (misma convención que la Caja).
     metodo: pago.metodo_pago || 'efectivo',
     // Transferencia: el banco del pago, o el predeterminado si el pago no lo trae.
-    banco_id: pago.metodo_pago === 'transferencia' ? (pago.banco_id ?? await resolverBanco('transferencia', null, { subrubroId: pago.subrubro_id })) : null,
+    banco_id: pago.metodo_pago === 'transferencia' ? (pago.banco_id ?? (await resolverBanco('transferencia', null, { subrubroId: pago.subrubro_id }))) : null,
     subrubro_id: Number(pago.subrubro_id),
     // Un pago concretado entra confirmado y descuenta; un ingreso no lleva confirmación.
     confirmado: esDeuda ? null : true,
@@ -561,9 +585,12 @@ async function syncCajaPago(pago, sub, activo) {
     const cajaId = await Counter.next('caja');
     try {
       await CajaMovimiento.create({
-        _id: cajaId, pago_mov_id: pagoId, created_at: now(),
+        _id: cajaId,
+        pago_mov_id: pagoId,
+        created_at: now(),
         // Clave determinística: un pago genera a lo sumo un ítem de caja espejo.
-        idempotency_key: `pago-sync-${pagoId}`, ...set,
+        idempotency_key: `pago-sync-${pagoId}`,
+        ...set,
       });
     } catch (err) {
       // Carrera contra el índice único (idempotency_key): el ítem ya existe.
@@ -581,8 +608,9 @@ async function syncCajaPago(pago, sub, activo) {
 // si no hay, el primer activo. null si todavía no hay ningún banco (pre-migración):
 // en ese caso las transferencias quedan sin banco, como antes.
 async function bancoPredeterminadoId() {
-  const b = await Banco.findOne({ es_predeterminado: true, activo: true }, { _id: 1 }).lean()
-    || await Banco.findOne({ activo: true }, { _id: 1 }).sort({ orden: 1, _id: 1 }).lean();
+  const b =
+    (await Banco.findOne({ es_predeterminado: true, activo: true }, { _id: 1 }).lean()) ||
+    (await Banco.findOne({ activo: true }, { _id: 1 }).sort({ orden: 1, _id: 1 }).lean());
   return b?._id ?? null;
 }
 
@@ -667,7 +695,8 @@ async function validarMovimientoBanco({ fecha, banco_origen_id, banco_destino_id
   if (!esFechaValida(fecha)) throw errorValidacion(`Fecha inválida: ${fecha ?? '(vacía)'}`);
   const n = Number(monto);
   if (monto === '' || monto == null || !Number.isFinite(n) || n <= 0) throw errorValidacion('El monto debe ser mayor a 0');
-  const o = Number(banco_origen_id), d = Number(banco_destino_id);
+  const o = Number(banco_origen_id),
+    d = Number(banco_destino_id);
   if (!Number.isInteger(o) || !Number.isInteger(d)) throw errorValidacion('Elegí el banco de origen y el de destino');
   if (o === d) throw errorValidacion('El banco de origen y el de destino tienen que ser distintos');
   const bancos = await Banco.find({ _id: { $in: [o, d] } }, { nombre: 1, activo: 1 }).lean();
@@ -708,8 +737,11 @@ const DESCRIPCION_MAX = 300;
 // con los espacios colapsados ("Retiro  Mercaderia " === "retiro mercadería").
 function normalizarNombreConcepto(nombre) {
   return String(nombre || '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/\s+/g, ' ').trim();
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 async function getSubrubroSumatoria(subrubroId) {
@@ -751,7 +783,7 @@ function filtroSumatoria({ subrubroIds, mes, desde, hasta, conceptoIds, origen }
 
 // Grupo estándar de totales ($sum en Mongo, redondeado al devolver).
 const GRUPO_TOTAL = { total: { $sum: '$monto' }, cantidad: { $sum: 1 } };
-const totalR2 = (g) => ({ total: r2(g?.total), cantidad: g?.cantidad || 0 });
+const totalR2 = g => ({ total: r2(g?.total), cantidad: g?.cantidad || 0 });
 
 // Crea / actualiza el espejo en la Caja de una carga con origen 'caja'. Es un gasto
 // del día con confirmado:null (sin botón "Pagar" ni "Sin confirmar": ya descontó),
@@ -815,10 +847,7 @@ async function limpiarSumatorias(subIds, { borrarConceptos = false } = {}) {
   if (!subIds.length) return 0;
   const movIds = (await MovimientoSumatoria.find({ subrubro_id: { $in: subIds } }, { _id: 1 }).lean()).map(m => m._id);
   if (movIds.length) {
-    await CajaMovimiento.updateMany(
-      { sumatoria_mov_id: { $in: movIds } },
-      { $set: { sumatoria_mov_id: null, origen: null, subrubro_id: null } },
-    );
+    await CajaMovimiento.updateMany({ sumatoria_mov_id: { $in: movIds } }, { $set: { sumatoria_mov_id: null, origen: null, subrubro_id: null } });
   }
   const { deletedCount } = await MovimientoSumatoria.deleteMany({ subrubro_id: { $in: subIds } });
   if (borrarConceptos) await ConceptoSumatoria.deleteMany({ subrubro_id: { $in: subIds } });
@@ -942,7 +971,11 @@ const db = {
   },
 
   async getCampos(rubroId) {
-    return withIds(await Campo.find({ rubro_id: Number(rubroId) }).sort({ orden: 1 }).lean());
+    return withIds(
+      await Campo.find({ rubro_id: Number(rubroId) })
+        .sort({ orden: 1 })
+        .lean()
+    );
   },
   async createCampo(rubroId, nombre, tipo = 'texto', orden = 0) {
     const id = await Counter.next('campos_rubro');
@@ -962,23 +995,46 @@ const db = {
   },
   async createCategoria(rubroId, nombre, operacion, tipo_calculo = 'fijo', porcentaje_default = null) {
     const id = await Counter.next('categorias_movimiento');
-    return withId((await Categoria.create({ _id: id, rubro_id: Number(rubroId), nombre, operacion, tipo_calculo, porcentaje_default: porcentaje_default ? Number(porcentaje_default) : null })).toObject());
+    return withId(
+      (
+        await Categoria.create({
+          _id: id,
+          rubro_id: Number(rubroId),
+          nombre,
+          operacion,
+          tipo_calculo,
+          porcentaje_default: porcentaje_default ? Number(porcentaje_default) : null,
+        })
+      ).toObject()
+    );
   },
   async updateCategoria(id, nombre, operacion, tipo_calculo = 'fijo', porcentaje_default = null) {
-    await Categoria.findByIdAndUpdate(Number(id), { nombre, operacion, tipo_calculo, porcentaje_default: porcentaje_default ? Number(porcentaje_default) : null });
+    await Categoria.findByIdAndUpdate(Number(id), {
+      nombre,
+      operacion,
+      tipo_calculo,
+      porcentaje_default: porcentaje_default ? Number(porcentaje_default) : null,
+    });
   },
   async deleteCategoria(id) {
     await Categoria.findByIdAndDelete(Number(id));
   },
 
   async getSubrubros(rubroId) {
-    return withIds(await Subrubro.find({ rubro_id: Number(rubroId) }).sort({ nombre: 1 }).lean());
+    return withIds(
+      await Subrubro.find({ rubro_id: Number(rubroId) })
+        .sort({ nombre: 1 })
+        .lean()
+    );
   },
   async createSubrubro(rubroId, nombre, montoBase = 0, extra = {}) {
     const id = await Counter.next('subrubros');
     const doc = {
-      _id: id, rubro_id: Number(rubroId), nombre,
-      monto_base: Number(montoBase), created_at: now(),
+      _id: id,
+      rubro_id: Number(rubroId),
+      nombre,
+      monto_base: Number(montoBase),
+      created_at: now(),
     };
     if (extra.cuit !== undefined) doc.cuit = String(extra.cuit || '').trim();
     if (extra.cbu !== undefined) doc.cbu = String(extra.cbu || '').trim();
@@ -991,7 +1047,8 @@ const db = {
       doc.dia_vencimiento = d;
     }
     if (extra.modo_vencimiento !== undefined && extra.modo_vencimiento !== null && extra.modo_vencimiento !== '') {
-      if (!['dias', 'dia_semana', 'dia_mes'].includes(extra.modo_vencimiento)) throw errorValidacion("modo_vencimiento debe ser 'dias', 'dia_semana' o 'dia_mes'");
+      if (!['dias', 'dia_semana', 'dia_mes'].includes(extra.modo_vencimiento))
+        throw errorValidacion("modo_vencimiento debe ser 'dias', 'dia_semana' o 'dia_mes'");
       doc.modo_vencimiento = extra.modo_vencimiento;
     }
     if (extra.dia_semana_vencimiento !== undefined && extra.dia_semana_vencimiento !== null && extra.dia_semana_vencimiento !== '') {
@@ -1005,7 +1062,8 @@ const db = {
       doc.dia_mes_vencimiento = dm;
     }
     if (extra.metodo_pago_default !== undefined && extra.metodo_pago_default !== null && extra.metodo_pago_default !== '') {
-      if (!['efectivo', 'transferencia', 'ambas'].includes(extra.metodo_pago_default)) throw errorValidacion("metodo_pago_default debe ser 'efectivo', 'transferencia' o 'ambas'");
+      if (!['efectivo', 'transferencia', 'ambas'].includes(extra.metodo_pago_default))
+        throw errorValidacion("metodo_pago_default debe ser 'efectivo', 'transferencia' o 'ambas'");
       doc.metodo_pago_default = extra.metodo_pago_default;
     }
     if (extra.tipo_subrubro !== undefined && extra.tipo_subrubro !== null && extra.tipo_subrubro !== '') {
@@ -1023,7 +1081,9 @@ const db = {
     if (doc.tipo_subrubro === 'sumatoria' && Array.isArray(extra.conceptos)) {
       const vistos = new Set();
       for (const c of extra.conceptos) {
-        const nombreC = String(c?.nombre || '').replace(/\s+/g, ' ').trim();
+        const nombreC = String(c?.nombre || '')
+          .replace(/\s+/g, ' ')
+          .trim();
         if (!nombreC) continue;
         if (nombreC.length > CONCEPTO_MAX) throw errorValidacion(`El concepto "${nombreC}" supera ${CONCEPTO_MAX} caracteres`);
         const norm = normalizarNombreConcepto(nombreC);
@@ -1094,15 +1154,15 @@ const db = {
     // Sumatoria ↔ factura/deuda guardan sus datos en colecciones distintas: convertir
     // un subrubro con datos dejaría sus cargas o sus facturas invisibles. Solo se
     // permite mientras está vacío.
-    if (upd.tipo_subrubro !== undefined && upd.tipo_subrubro !== tipoPrevio &&
-        (upd.tipo_subrubro === 'sumatoria' || tipoPrevio === 'sumatoria')) {
-      const conDatos = tipoPrevio === 'sumatoria'
-        ? await MovimientoSumatoria.exists({ subrubro_id: previo._id })
-        : await Movimiento.exists({ subrubro_id: previo._id });
+    if (upd.tipo_subrubro !== undefined && upd.tipo_subrubro !== tipoPrevio && (upd.tipo_subrubro === 'sumatoria' || tipoPrevio === 'sumatoria')) {
+      const conDatos =
+        tipoPrevio === 'sumatoria' ? await MovimientoSumatoria.exists({ subrubro_id: previo._id }) : await Movimiento.exists({ subrubro_id: previo._id });
       if (conDatos) {
-        throw errorValidacion(tipoPrevio === 'sumatoria'
-          ? 'El subrubro tiene cargas de sumatoria: no se puede cambiar de tipo'
-          : 'El subrubro tiene movimientos: no se puede convertir en Sumatoria');
+        throw errorValidacion(
+          tipoPrevio === 'sumatoria'
+            ? 'El subrubro tiene cargas de sumatoria: no se puede cambiar de tipo'
+            : 'El subrubro tiene movimientos: no se puede convertir en Sumatoria'
+        );
       }
     }
     if (fields.aplica_descuento !== undefined) upd.aplica_descuento = Boolean(fields.aplica_descuento);
@@ -1130,8 +1190,7 @@ const db = {
     }
     // Si cambió algún campo de vencimiento, regenerar el vencimiento de las facturas
     // pendientes del subrubro para que reflejen la regla nueva (la regla del subrubro manda).
-    const cambioVenc = ['modo_vencimiento', 'dia_vencimiento', 'dia_semana_vencimiento', 'dia_mes_vencimiento']
-      .some(k => fields[k] !== undefined);
+    const cambioVenc = ['modo_vencimiento', 'dia_vencimiento', 'dia_semana_vencimiento', 'dia_mes_vencimiento'].some(k => fields[k] !== undefined);
     if (cambioVenc) await recomputarVencimientosSubrubro(Number(id));
     // Si cambió el tipo de subrubro, re-espejar en Caja todos los pagos existentes
     // (no originados en la Caja): un abono de deuda es un INGRESO, un pago de
@@ -1147,10 +1206,7 @@ const db = {
       //     (remitos + vencimientos auto-sync) se borran: el próximo auto-sync los
       //     recrea con el signo correcto (ingreso pendiente de cobro).
       if (upd.tipo_subrubro === 'deuda') {
-        await Movimiento.updateMany(
-          { subrubro_id: iid, tipo: 'factura', documento: 'remito' },
-          { $set: { documento: 'factura' } }
-        );
+        await Movimiento.updateMany({ subrubro_id: iid, tipo: 'factura', documento: 'remito' }, { $set: { documento: 'factura' } });
         const factIds = (await Movimiento.find({ subrubro_id: iid, tipo: 'factura' }, { _id: 1 }).lean()).map(m => m._id);
         if (factIds.length) {
           await CajaMovimiento.deleteMany({ movimiento_id: { $in: factIds }, tipo: 'gasto', confirmado: false });
@@ -1209,16 +1265,37 @@ const db = {
     });
     // Dentro de cada día: primero facturas (ingresos, +), luego pagos/NC/ajustes
     // (egresos, −). Misma detección de "factura" que usa el frontend.
-    const rankTipo = (m) => (m.tipo === 'factura' || (!m.tipo && (m.monto || 0) > 0)) ? 0 : 1;
-    return withIds(conSaldo.sort((a, b) => {
-      if (!a.fecha && !b.fecha) return rankTipo(a) - rankTipo(b) || a._id - b._id;
-      if (!a.fecha) return 1;
-      if (!b.fecha) return -1;
-      return a.fecha.localeCompare(b.fecha) || rankTipo(a) - rankTipo(b) || a._id - b._id;
-    }));
+    const rankTipo = m => (m.tipo === 'factura' || (!m.tipo && (m.monto || 0) > 0) ? 0 : 1);
+    return withIds(
+      conSaldo.sort((a, b) => {
+        if (!a.fecha && !b.fecha) return rankTipo(a) - rankTipo(b) || a._id - b._id;
+        if (!a.fecha) return 1;
+        if (!b.fecha) return -1;
+        return a.fecha.localeCompare(b.fecha) || rankTipo(a) - rankTipo(b) || a._id - b._id;
+      })
+    );
   },
 
-  async createMovimiento(subrubroId, { monto = 0, pago = 0, fecha, fecha_vencimiento = null, campos_extra = {}, tipo, concepto = '', metodo_pago = null, banco_id = null, caja_mov_id = null, documento = null, facturas_vinculadas_ids = [], percepcion_iva = 0, ingresos_brutos = 0, idempotency_key = null }) {
+  async createMovimiento(
+    subrubroId,
+    {
+      monto = 0,
+      pago = 0,
+      fecha,
+      fecha_vencimiento = null,
+      campos_extra = {},
+      tipo,
+      concepto = '',
+      metodo_pago = null,
+      banco_id = null,
+      caja_mov_id = null,
+      documento = null,
+      facturas_vinculadas_ids = [],
+      percepcion_iva = 0,
+      ingresos_brutos = 0,
+      idempotency_key = null,
+    }
+  ) {
     const sub = await Subrubro.findById(Number(subrubroId));
     if (!sub) throw errorNoEncontrado('Subrubro no encontrado');
     if (sub.tipo_subrubro === 'sumatoria') throw errorSubrubroSumatoria(sub);
@@ -1227,7 +1304,10 @@ const db = {
     if (idempotency_key) {
       const existente = await findMovByIdemKey(idempotency_key);
       if (existente) {
-        logger.warn({ idempotency_key, movimiento_id: existente._id, subrubro_id: existente.subrubro_id }, 'Alta de movimiento duplicada evitada (idempotency_key)');
+        logger.warn(
+          { idempotency_key, movimiento_id: existente._id, subrubro_id: existente.subrubro_id },
+          'Alta de movimiento duplicada evitada (idempotency_key)'
+        );
         return withId(existente);
       }
     }
@@ -1258,9 +1338,7 @@ const db = {
     // documento (factura/remito) solo tiene sentido para tipo='factura'. En un
     // subrubro DEUDA no existe el remito (es dinero a cobrar, no un gasto en
     // efectivo): se fuerza 'factura' para que nunca dispare syncCajaRemito.
-    const docFinal = tipoFinal === 'factura'
-      ? (sub.tipo_subrubro === 'deuda' ? 'factura' : (documento || 'factura'))
-      : null;
+    const docFinal = tipoFinal === 'factura' ? (sub.tipo_subrubro === 'deuda' ? 'factura' : documento || 'factura') : null;
     // Remito: se paga en efectivo en el acto y el método no es editable.
     if (docFinal === 'remito') metodo = 'efectivo';
     // Banco: solo un PAGO por transferencia lo lleva (una factura con método
@@ -1281,22 +1359,29 @@ const db = {
     }
     try {
       await Movimiento.create({
-        _id: id, subrubro_id: Number(subrubroId), fecha,
-        monto: Number(monto) || 0, pago: Number(pago) || 0,
-        tipo: tipoFinal, facturas_vinculadas_ids: vinculadas, pagado: false,
+        _id: id,
+        subrubro_id: Number(subrubroId),
+        fecha,
+        monto: Number(monto) || 0,
+        pago: Number(pago) || 0,
+        tipo: tipoFinal,
+        facturas_vinculadas_ids: vinculadas,
+        pagado: false,
         fecha_vencimiento: venc,
-        campos_extra: campos_extra || {}, concepto: concepto || '',
+        campos_extra: campos_extra || {},
+        concepto: concepto || '',
         // Percepciones/retenciones: solo tienen sentido en facturas/NC, pero se
         // guardan siempre (0 por defecto). No afectan el `monto`. Un remito nunca
         // lleva percepciones.
-        percepcion_iva: docFinal === 'remito' ? 0 : (Number(percepcion_iva) || 0),
-        ingresos_brutos: docFinal === 'remito' ? 0 : (Number(ingresos_brutos) || 0),
+        percepcion_iva: docFinal === 'remito' ? 0 : Number(percepcion_iva) || 0,
+        ingresos_brutos: docFinal === 'remito' ? 0 : Number(ingresos_brutos) || 0,
         metodo_pago: metodo,
         banco_id: bancoFinal,
         documento: docFinal,
         caja_mov_id: caja_mov_id != null ? Number(caja_mov_id) : null,
         idempotency_key: idempotency_key ? String(idempotency_key) : null,
-        _ajuste_pago_id: null, created_at: now()
+        _ajuste_pago_id: null,
+        created_at: now(),
       });
     } catch (err) {
       // Backstop de carrera: dos altas con la misma clave en paralelo. El índice
@@ -1330,7 +1415,23 @@ const db = {
     return creado;
   },
 
-  async updateMovimiento(id, { monto = 0, pago = 0, fecha, fecha_vencimiento = null, campos_extra = {}, tipo, concepto = '', metodo_pago, banco_id, documento, percepcion_iva, ingresos_brutos }) {
+  async updateMovimiento(
+    id,
+    {
+      monto = 0,
+      pago = 0,
+      fecha,
+      fecha_vencimiento = null,
+      campos_extra = {},
+      tipo,
+      concepto = '',
+      metodo_pago,
+      banco_id,
+      documento,
+      percepcion_iva,
+      ingresos_brutos,
+    }
+  ) {
     const mov = await Movimiento.findById(Number(id));
     if (!mov) throw errorNoEncontrado('Movimiento no encontrado');
     // Estado previo: para saber si hay que limpiar el gasto de caja de un remito
@@ -1358,7 +1459,7 @@ const db = {
     if (concepto !== undefined) mov.concepto = concepto;
     if (metodo_pago !== undefined) mov.metodo_pago = normalizarMetodoPago(metodo_pago);
     if (documento !== undefined) {
-      mov.documento = mov.tipo === 'factura' ? (documento || 'factura') : null;
+      mov.documento = mov.tipo === 'factura' ? documento || 'factura' : null;
     }
     // En un subrubro DEUDA no existe el remito (misma regla que en el alta).
     if (mov.documento === 'remito') {
@@ -1495,7 +1596,22 @@ const db = {
     return { deleted: deletedCount + huerfanos + sumatorias };
   },
 
-  async crearPagoVinculado(subrubroId, { fecha, monto_pago, tipo = 'pago', facturas_vinculadas_ids = [], campos_extra = {}, metodo_pago = null, banco_id = null, caja_mov_id = null, percepcion_iva = 0, ingresos_brutos = 0, idempotency_key = null }) {
+  async crearPagoVinculado(
+    subrubroId,
+    {
+      fecha,
+      monto_pago,
+      tipo = 'pago',
+      facturas_vinculadas_ids = [],
+      campos_extra = {},
+      metodo_pago = null,
+      banco_id = null,
+      caja_mov_id = null,
+      percepcion_iva = 0,
+      ingresos_brutos = 0,
+      idempotency_key = null,
+    }
+  ) {
     const sub = await Subrubro.findById(Number(subrubroId));
     if (!sub) throw errorNoEncontrado('Subrubro no encontrado');
     if (sub.tipo_subrubro === 'sumatoria') throw errorSubrubroSumatoria(sub);
@@ -1503,7 +1619,10 @@ const db = {
     if (idempotency_key) {
       const existente = await findMovByIdemKey(idempotency_key);
       if (existente) {
-        logger.warn({ idempotency_key, movimiento_id: existente._id, subrubro_id: existente.subrubro_id }, 'Alta de pago vinculado duplicada evitada (idempotency_key)');
+        logger.warn(
+          { idempotency_key, movimiento_id: existente._id, subrubro_id: existente.subrubro_id },
+          'Alta de pago vinculado duplicada evitada (idempotency_key)'
+        );
         return withId(existente);
       }
     }
@@ -1530,17 +1649,26 @@ const db = {
     const id = await Counter.next('movimientos');
     try {
       await Movimiento.create({
-        _id: id, subrubro_id: Number(subrubroId), fecha,
-        monto: 0, pago: Number(monto_pago), tipo,
-        facturas_vinculadas_ids: idsNum, pagado: false,
-        fecha_vencimiento: null, campos_extra: campos_extra || {},
-        concepto: '', metodo_pago: metodo, banco_id: bancoFinal,
+        _id: id,
+        subrubro_id: Number(subrubroId),
+        fecha,
+        monto: 0,
+        pago: Number(monto_pago),
+        tipo,
+        facturas_vinculadas_ids: idsNum,
+        pagado: false,
+        fecha_vencimiento: null,
+        campos_extra: campos_extra || {},
+        concepto: '',
+        metodo_pago: metodo,
+        banco_id: bancoFinal,
         // Percepciones: solo la NC las lleva (el pago no). No suman al monto.
-        percepcion_iva: tipo === 'nota_credito' ? (Number(percepcion_iva) || 0) : 0,
-        ingresos_brutos: tipo === 'nota_credito' ? (Number(ingresos_brutos) || 0) : 0,
+        percepcion_iva: tipo === 'nota_credito' ? Number(percepcion_iva) || 0 : 0,
+        ingresos_brutos: tipo === 'nota_credito' ? Number(ingresos_brutos) || 0 : 0,
         caja_mov_id: caja_mov_id != null ? Number(caja_mov_id) : null,
         idempotency_key: idempotency_key ? String(idempotency_key) : null,
-        _ajuste_pago_id: null, created_at: now()
+        _ajuste_pago_id: null,
+        created_at: now(),
       });
     } catch (err) {
       if (err.code === 11000 && idempotency_key) {
@@ -1568,7 +1696,10 @@ const db = {
     return creado;
   },
 
-  async actualizarPagoVinculado(movId, { fecha, monto_pago, facturas_vinculadas_ids = [], campos_extra = {}, metodo_pago, banco_id, percepcion_iva, ingresos_brutos }) {
+  async actualizarPagoVinculado(
+    movId,
+    { fecha, monto_pago, facturas_vinculadas_ids = [], campos_extra = {}, metodo_pago, banco_id, percepcion_iva, ingresos_brutos }
+  ) {
     const mov = await Movimiento.findById(Number(movId));
     if (!mov) throw errorNoEncontrado('Movimiento no encontrado');
     validarMovimiento({ fecha, pago: monto_pago });
@@ -1603,8 +1734,8 @@ const db = {
       mov.banco_id = null;
     }
     // Percepciones: solo se tocan si vienen en el payload (y solo tienen sentido en NC).
-    if (percepcion_iva !== undefined) mov.percepcion_iva = mov.tipo === 'nota_credito' ? (Number(percepcion_iva) || 0) : 0;
-    if (ingresos_brutos !== undefined) mov.ingresos_brutos = mov.tipo === 'nota_credito' ? (Number(ingresos_brutos) || 0) : 0;
+    if (percepcion_iva !== undefined) mov.percepcion_iva = mov.tipo === 'nota_credito' ? Number(percepcion_iva) || 0 : 0;
+    if (ingresos_brutos !== undefined) mov.ingresos_brutos = mov.tipo === 'nota_credito' ? Number(ingresos_brutos) || 0 : 0;
     await mov.save();
 
     // Sin ajuste por diferencia: el saldo pendiente vive en la factura (modelo de
@@ -1636,8 +1767,8 @@ const db = {
     const movs = await Movimiento.find({ subrubro_id: Number(subrubroId) }).lean();
     let saldo = sub.monto_base || 0;
     for (const m of movs) {
-      saldo += (m.monto || 0);
-      saldo -= (m.pago || 0);
+      saldo += m.monto || 0;
+      saldo -= m.pago || 0;
       for (const [k, v] of Object.entries(m.campos_extra || {})) {
         const n = Number(v);
         if (!isNaN(n) && n !== 0) {
@@ -1666,8 +1797,8 @@ const db = {
     }).lean();
     let saldo = sub.monto_base || 0;
     for (const m of movs) {
-      saldo += (m.monto || 0);
-      saldo -= (m.pago || 0);
+      saldo += m.monto || 0;
+      saldo -= m.pago || 0;
       for (const [k, v] of Object.entries(m.campos_extra || {})) {
         const n = Number(v);
         if (!isNaN(n) && n !== 0) {
@@ -1691,10 +1822,7 @@ const db = {
     if (candidatas.length === 0) return [];
 
     // Filtro por tipo de subrubro (los legacy sin campo cuentan como 'factura').
-    const subsTipo = await Subrubro.find(
-      { _id: { $in: [...new Set(candidatas.map(m => m.subrubro_id))] } },
-      { tipo_subrubro: 1 }
-    ).lean();
+    const subsTipo = await Subrubro.find({ _id: { $in: [...new Set(candidatas.map(m => m.subrubro_id))] } }, { tipo_subrubro: 1 }).lean();
     const tipoDe = new Map(subsTipo.map(s => [s._id, s.tipo_subrubro || 'factura']));
     candidatas = candidatas.filter(m => (tipoDe.get(m.subrubro_id) || 'factura') === tipoSubrubro);
     if (candidatas.length === 0) return [];
@@ -1706,7 +1834,7 @@ const db = {
     // Solo los campos del cálculo de saldo (sin campos_extra ni metadatos).
     const movsSub = await Movimiento.find(
       { subrubro_id: { $in: subIds } },
-      { subrubro_id: 1, tipo: 1, fecha: 1, monto: 1, pago: 1, facturas_vinculadas_ids: 1 },
+      { subrubro_id: 1, tipo: 1, fecha: 1, monto: 1, pago: 1, facturas_vinculadas_ids: 1 }
     ).lean();
     const porSub = new Map();
     for (const m of movsSub) {
@@ -1721,23 +1849,25 @@ const db = {
     const rubros = await Rubro.find({ _id: { $in: rubroIds } }).lean();
     const subMap = Object.fromEntries(subs.map(s => [s._id, { ...s, id: s._id }]));
     const rubroMap = Object.fromEntries(rubros.map(r => [r._id, { ...r, id: r._id }]));
-    return candidatas
-      .map(m => {
-        const diasRestantes = Math.round((Date.parse(`${m.fecha_vencimiento}T00:00:00Z`) - hoyMs) / 86400000);
-        const sub = subMap[m.subrubro_id];
-        const rubro = sub ? rubroMap[sub.rubro_id] : null;
-        const saldoCalc = saldosPorSub.get(m.subrubro_id)?.get(m._id);
-        // Saldo pendiente real. Si por algún motivo no se pudo calcular, cae al monto.
-        const saldo = saldoCalc == null ? r2(m.monto) : saldoCalc;
-        // `monto` se expone como el saldo pendiente porque es lo que todos los
-        // consumidores (dashboard, panel, email) muestran como "lo que se debe".
-        // El monto original de la factura queda en `monto_original`.
-        return { ...m, id: m._id, subrubro: sub, rubro, dias_restantes: diasRestantes, saldo, monto: saldo, monto_original: m.monto };
-      })
-      .filter(m => m.dias_restantes <= diasAdelante)
-      // Una NC o pagos que cubren todo dejan saldo 0: ya no es un vencimiento pendiente.
-      .filter(m => (m.saldo || 0) > 0.005)
-      .sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento));
+    return (
+      candidatas
+        .map(m => {
+          const diasRestantes = Math.round((Date.parse(`${m.fecha_vencimiento}T00:00:00Z`) - hoyMs) / 86400000);
+          const sub = subMap[m.subrubro_id];
+          const rubro = sub ? rubroMap[sub.rubro_id] : null;
+          const saldoCalc = saldosPorSub.get(m.subrubro_id)?.get(m._id);
+          // Saldo pendiente real. Si por algún motivo no se pudo calcular, cae al monto.
+          const saldo = saldoCalc == null ? r2(m.monto) : saldoCalc;
+          // `monto` se expone como el saldo pendiente porque es lo que todos los
+          // consumidores (dashboard, panel, email) muestran como "lo que se debe".
+          // El monto original de la factura queda en `monto_original`.
+          return { ...m, id: m._id, subrubro: sub, rubro, dias_restantes: diasRestantes, saldo, monto: saldo, monto_original: m.monto };
+        })
+        .filter(m => m.dias_restantes <= diasAdelante)
+        // Una NC o pagos que cubren todo dejan saldo 0: ya no es un vencimiento pendiente.
+        .filter(m => (m.saldo || 0) > 0.005)
+        .sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento))
+    );
   },
 
   async findOrCreateSubrubroForImport(rubroId, nombre) {
@@ -1781,19 +1911,24 @@ const db = {
     const matchingSubs = await Subrubro.find({ nombre: re }, { _id: 1 }).lean();
     const matchingSubIds = matchingSubs.map(s => s._id);
     const camposExtra = [
-      'nro_factura','descripcion','razon_social','proveedor','detalle',
-      'numero','factura','numero_factura','importe','referencia','concepto_extra',
+      'nro_factura',
+      'descripcion',
+      'razon_social',
+      'proveedor',
+      'detalle',
+      'numero',
+      'factura',
+      'numero_factura',
+      'importe',
+      'referencia',
+      'concepto_extra',
     ];
     const movs = await Movimiento.find({
-      $or: [
-        { concepto: re },
-        { subrubro_id: { $in: matchingSubIds } },
-        ...camposExtra.map(k => ({ [`campos_extra.${k}`]: re })),
-      ]
+      $or: [{ concepto: re }, { subrubro_id: { $in: matchingSubIds } }, ...camposExtra.map(k => ({ [`campos_extra.${k}`]: re }))],
     })
-    .sort({ fecha: -1 })
-    .limit(Math.min(Number(limit), 50))
-    .lean();
+      .sort({ fecha: -1 })
+      .limit(Math.min(Number(limit), 50))
+      .lean();
     if (movs.length === 0) return [];
     const subIds = [...new Set(movs.map(m => m.subrubro_id))];
     const subs = await Subrubro.find({ _id: { $in: subIds } }).lean();
@@ -1802,7 +1937,8 @@ const db = {
     const subMap = Object.fromEntries(subs.map(s => [s._id, { ...s, id: s._id }]));
     const rubroMap = Object.fromEntries(rubros.map(r => [r._id, { ...r, id: r._id }]));
     return movs.map(m => ({
-      ...m, id: m._id,
+      ...m,
+      id: m._id,
       subrubro: subMap[m.subrubro_id] || null,
       rubro: subMap[m.subrubro_id] ? rubroMap[subMap[m.subrubro_id].rubro_id] || null : null,
     }));
@@ -1843,30 +1979,35 @@ const db = {
     const rubros = await Rubro.find({ _id: { $in: [...new Set(subs.map(s => s.rubro_id))] } }).lean();
     const rubroMap = Object.fromEntries(rubros.map(r => [r._id, { ...r, id: r._id }]));
 
-    let total = 0, cantidad = 0;
-    const detalle = subs.map(s => {
-      const lista = porSub.get(s._id) || [];
-      const saldos = computeSaldosFacturas(lista);
-      let pendiente = 0, abiertas = 0, prox = null;
-      for (const m of lista) {
-        if (m.tipo !== 'factura') continue;
-        const sal = saldos.get(m._id) ?? (m.monto || 0);
-        if (sal <= 0.005) continue;
-        pendiente += sal;
-        abiertas++;
-        if (m.fecha_vencimiento && (!prox || m.fecha_vencimiento < prox)) prox = m.fecha_vencimiento;
-      }
-      total += pendiente;
-      cantidad += abiertas;
-      return {
-        id: s._id,
-        nombre: s.nombre,
-        rubro: rubroMap[s.rubro_id] || null,
-        saldo: r2(pendiente),
-        deudas_abiertas: abiertas,
-        proximo_vencimiento: prox,
-      };
-    }).filter(d => d.saldo > 0.005)
+    let total = 0,
+      cantidad = 0;
+    const detalle = subs
+      .map(s => {
+        const lista = porSub.get(s._id) || [];
+        const saldos = computeSaldosFacturas(lista);
+        let pendiente = 0,
+          abiertas = 0,
+          prox = null;
+        for (const m of lista) {
+          if (m.tipo !== 'factura') continue;
+          const sal = saldos.get(m._id) ?? (m.monto || 0);
+          if (sal <= 0.005) continue;
+          pendiente += sal;
+          abiertas++;
+          if (m.fecha_vencimiento && (!prox || m.fecha_vencimiento < prox)) prox = m.fecha_vencimiento;
+        }
+        total += pendiente;
+        cantidad += abiertas;
+        return {
+          id: s._id,
+          nombre: s.nombre,
+          rubro: rubroMap[s.rubro_id] || null,
+          saldo: r2(pendiente),
+          deudas_abiertas: abiertas,
+          proximo_vencimiento: prox,
+        };
+      })
+      .filter(d => d.saldo > 0.005)
       .sort((a, b) => b.saldo - a.saldo);
 
     return { total: r2(total), cantidad, subrubros: detalle };
@@ -1887,7 +2028,8 @@ const db = {
     const mesesMostrar = mesesOrden.slice(-Math.max(1, meses));
 
     return mesesMostrar.map(mes => {
-      let facturado = 0, pagado = 0;
+      let facturado = 0,
+        pagado = 0;
       for (const m of conFecha) {
         if (m.fecha.slice(0, 7) !== mes) continue;
         if (m.tipo === 'factura') facturado += m.monto || 0;
@@ -1918,69 +2060,91 @@ const db = {
     const sumIds = subs.filter(s => s.tipo_subrubro === 'sumatoria').map(s => s._id);
     const mesHoy = hoyStr.slice(0, 7);
     const totalesSum = sumIds.length
-      ? new Map((await MovimientoSumatoria.aggregate([
-          { $match: { subrubro_id: { $in: sumIds }, fecha: { $gte: `${mesHoy}-01`, $lte: `${mesHoy}-31` } } },
-          { $group: { _id: '$subrubro_id', ...GRUPO_TOTAL } },
-        ])).map(g => [g._id, totalR2(g)]))
+      ? new Map(
+          (
+            await MovimientoSumatoria.aggregate([
+              { $match: { subrubro_id: { $in: sumIds }, fecha: { $gte: `${mesHoy}-01`, $lte: `${mesHoy}-31` } } },
+              { $group: { _id: '$subrubro_id', ...GRUPO_TOTAL } },
+            ])
+          ).map(g => [g._id, totalR2(g)])
+        )
       : new Map();
 
-    return subs.map(s => {
-      if (s.tipo_subrubro === 'sumatoria') {
-        const t = totalesSum.get(s._id) || { total: 0, cantidad: 0 };
+    return subs
+      .map(s => {
+        if (s.tipo_subrubro === 'sumatoria') {
+          const t = totalesSum.get(s._id) || { total: 0, cantidad: 0 };
+          return {
+            id: s._id,
+            nombre: s.nombre,
+            icon: s.icon || null,
+            tipo_subrubro: 'sumatoria',
+            facturado: 0,
+            pagado: 0,
+            pendiente: 0,
+            saldo: 0,
+            diferencia: 0,
+            proximo_vencimiento: null,
+            importe_proximo_vencimiento: null,
+            vencido: false,
+            metodo_habitual: null,
+            total_mes: t.total,
+            cantidad_mes: t.cantidad,
+          };
+        }
+        const lista = porSub.get(s._id) || [];
+        const facturado = lista.reduce((a, m) => a + (m.tipo === 'factura' ? m.monto || 0 : 0), 0);
+        const pagado = lista.reduce((a, m) => a + (m.pago || 0), 0);
+
+        // Saldo pendiente real por factura (descuenta pagos y NC vinculados/FIFO).
+        const saldos = computeSaldosFacturas(lista);
+
+        // Deuda = suma de saldos pendientes (no facturado − pagado: así un sobrepago
+        // o una NC no deja una factura en negativo ni netea contra otras).
+        const pendiente = r2([...saldos.values()].reduce((a, v) => a + v, 0));
+        const saldo = (s.monto_base || 0) + pendiente;
+
+        // Próxima factura a vencer: impaga, con fecha_vencimiento definida y saldo > 0,
+        // la de vencimiento más cercano (incluye vencidas: lo más urgente primero).
+        let prox = null;
+        for (const m of lista) {
+          if (m.tipo !== 'factura' || m.pagado === true) continue;
+          if (!m.fecha_vencimiento) continue;
+          const sal = saldos.get(m._id) ?? (m.monto || 0);
+          if (sal <= 0.005) continue;
+          if (!prox || m.fecha_vencimiento < prox.fecha) prox = { fecha: m.fecha_vencimiento, importe: r2(sal) };
+        }
+
+        // Forma de pago habitual: método más frecuente entre los pagos que lo registran.
+        const cont = {};
+        for (const m of lista) {
+          if ((m.pago || 0) > 0 && m.metodo_pago) cont[m.metodo_pago] = (cont[m.metodo_pago] || 0) + 1;
+        }
+        let metodo_habitual = null,
+          max = 0;
+        for (const [k, v] of Object.entries(cont))
+          if (v > max) {
+            max = v;
+            metodo_habitual = k;
+          }
+
         return {
-          id: s._id, nombre: s.nombre, icon: s.icon || null, tipo_subrubro: 'sumatoria',
-          facturado: 0, pagado: 0, pendiente: 0, saldo: 0, diferencia: 0,
-          proximo_vencimiento: null, importe_proximo_vencimiento: null, vencido: false, metodo_habitual: null,
-          total_mes: t.total, cantidad_mes: t.cantidad,
+          id: s._id,
+          nombre: s.nombre,
+          icon: s.icon || null,
+          facturado,
+          pagado,
+          pendiente,
+          saldo,
+          diferencia: pendiente,
+          proximo_vencimiento: prox?.fecha ?? null,
+          importe_proximo_vencimiento: prox?.importe ?? null,
+          vencido: prox ? prox.fecha < hoyStr : false,
+          metodo_habitual,
+          tipo_subrubro: s.tipo_subrubro || 'factura',
         };
-      }
-      const lista = porSub.get(s._id) || [];
-      const facturado = lista.reduce((a, m) => a + (m.tipo === 'factura' ? (m.monto || 0) : 0), 0);
-      const pagado = lista.reduce((a, m) => a + (m.pago || 0), 0);
-
-      // Saldo pendiente real por factura (descuenta pagos y NC vinculados/FIFO).
-      const saldos = computeSaldosFacturas(lista);
-
-      // Deuda = suma de saldos pendientes (no facturado − pagado: así un sobrepago
-      // o una NC no deja una factura en negativo ni netea contra otras).
-      const pendiente = r2([...saldos.values()].reduce((a, v) => a + v, 0));
-      const saldo = (s.monto_base || 0) + pendiente;
-
-      // Próxima factura a vencer: impaga, con fecha_vencimiento definida y saldo > 0,
-      // la de vencimiento más cercano (incluye vencidas: lo más urgente primero).
-      let prox = null;
-      for (const m of lista) {
-        if (m.tipo !== 'factura' || m.pagado === true) continue;
-        if (!m.fecha_vencimiento) continue;
-        const sal = saldos.get(m._id) ?? (m.monto || 0);
-        if (sal <= 0.005) continue;
-        if (!prox || m.fecha_vencimiento < prox.fecha) prox = { fecha: m.fecha_vencimiento, importe: r2(sal) };
-      }
-
-      // Forma de pago habitual: método más frecuente entre los pagos que lo registran.
-      const cont = {};
-      for (const m of lista) {
-        if ((m.pago || 0) > 0 && m.metodo_pago) cont[m.metodo_pago] = (cont[m.metodo_pago] || 0) + 1;
-      }
-      let metodo_habitual = null, max = 0;
-      for (const [k, v] of Object.entries(cont)) if (v > max) { max = v; metodo_habitual = k; }
-
-      return {
-        id: s._id,
-        nombre: s.nombre,
-        icon: s.icon || null,
-        facturado,
-        pagado,
-        pendiente,
-        saldo,
-        diferencia: pendiente,
-        proximo_vencimiento: prox?.fecha ?? null,
-        importe_proximo_vencimiento: prox?.importe ?? null,
-        vencido: prox ? prox.fecha < hoyStr : false,
-        metodo_habitual,
-        tipo_subrubro: s.tipo_subrubro || 'factura',
-      };
-    }).sort((a, b) => b.saldo - a.saldo);
+      })
+      .sort((a, b) => b.saldo - a.saldo);
   },
 
   // Análisis mes-a-mes de los subrubros de un rubro. Para el mes objetivo
@@ -2008,31 +2172,34 @@ const db = {
       return r2(d);
     };
 
-    const subrubros = subs.map(s => {
-      const lista = porSub.get(s._id) || [];
-      const saldoActual = (s.monto_base || 0) + saldoHasta(lista, mes);
-      const saldoAnterior = (s.monto_base || 0) + saldoHasta(lista, mesAnterior);
-      let facturadoMes = 0, pagadoMes = 0;
-      for (const m of lista) {
-        if (m.fecha.slice(0, 7) !== mes) continue;
-        if (m.tipo === 'factura') facturadoMes += m.monto || 0;
-        pagadoMes += m.pago || 0;
-      }
-      const diferencia = r2(saldoActual - saldoAnterior);
-      const pctCambio = saldoAnterior !== 0 ? r2((diferencia / Math.abs(saldoAnterior)) * 100) : null;
-      const tendencia = Math.abs(diferencia) < 0.01 ? 'igual' : diferencia > 0 ? 'sube' : 'baja';
-      return {
-        id: s._id,
-        nombre: s.nombre,
-        saldoAnterior,
-        saldoActual,
-        facturadoMes: r2(facturadoMes),
-        pagadoMes: r2(pagadoMes),
-        diferencia,
-        pctCambio,
-        tendencia,
-      };
-    }).sort((a, b) => b.saldoActual - a.saldoActual);
+    const subrubros = subs
+      .map(s => {
+        const lista = porSub.get(s._id) || [];
+        const saldoActual = (s.monto_base || 0) + saldoHasta(lista, mes);
+        const saldoAnterior = (s.monto_base || 0) + saldoHasta(lista, mesAnterior);
+        let facturadoMes = 0,
+          pagadoMes = 0;
+        for (const m of lista) {
+          if (m.fecha.slice(0, 7) !== mes) continue;
+          if (m.tipo === 'factura') facturadoMes += m.monto || 0;
+          pagadoMes += m.pago || 0;
+        }
+        const diferencia = r2(saldoActual - saldoAnterior);
+        const pctCambio = saldoAnterior !== 0 ? r2((diferencia / Math.abs(saldoAnterior)) * 100) : null;
+        const tendencia = Math.abs(diferencia) < 0.01 ? 'igual' : diferencia > 0 ? 'sube' : 'baja';
+        return {
+          id: s._id,
+          nombre: s.nombre,
+          saldoAnterior,
+          saldoActual,
+          facturadoMes: r2(facturadoMes),
+          pagadoMes: r2(pagadoMes),
+          diferencia,
+          pctCambio,
+          tendencia,
+        };
+      })
+      .sort((a, b) => b.saldoActual - a.saldoActual);
 
     return { mes, mesAnterior, subrubros };
   },
@@ -2044,7 +2211,9 @@ const db = {
   },
 
   async createBanco({ nombre, alias = '', color, es_predeterminado = false } = {}) {
-    const limpio = String(nombre || '').replace(/\s+/g, ' ').trim();
+    const limpio = String(nombre || '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!limpio) throw errorValidacion('Ingresá el nombre del banco');
     if (limpio.length > 60) throw errorValidacion('El nombre no puede superar 60 caracteres');
     const dup = await Banco.findOne({ nombre: { $regex: new RegExp(`^${escaparRegex(limpio)}$`, 'i') } }).lean();
@@ -2056,9 +2225,16 @@ const db = {
     const ultimo = await Banco.findOne().sort({ orden: -1 }).lean();
     const id = await Counter.next('bancos');
     await Banco.create({
-      _id: id, nombre: limpio, alias: String(alias || '').trim().slice(0, 20),
-      color: color || '#2563eb', es_predeterminado: pred, activo: true,
-      orden: (ultimo?.orden ?? -1) + 1, created_at: now(),
+      _id: id,
+      nombre: limpio,
+      alias: String(alias || '')
+        .trim()
+        .slice(0, 20),
+      color: color || '#2563eb',
+      es_predeterminado: pred,
+      activo: true,
+      orden: (ultimo?.orden ?? -1) + 1,
+      created_at: now(),
     });
     return { ...withId(await Banco.findById(id).lean()), cantidad_usos: 0 };
   },
@@ -2068,13 +2244,18 @@ const db = {
     if (!b) throw errorNoEncontrado('Banco no encontrado');
     const upd = {};
     if (fields.nombre !== undefined) {
-      const limpio = String(fields.nombre || '').replace(/\s+/g, ' ').trim();
+      const limpio = String(fields.nombre || '')
+        .replace(/\s+/g, ' ')
+        .trim();
       if (!limpio) throw errorValidacion('Ingresá el nombre del banco');
       const dup = await Banco.findOne({ _id: { $ne: b._id }, nombre: { $regex: new RegExp(`^${escaparRegex(limpio)}$`, 'i') } }).lean();
       if (dup) throw errorConflicto(`Ya existe el banco "${dup.nombre}"`);
       upd.nombre = limpio;
     }
-    if (fields.alias !== undefined) upd.alias = String(fields.alias || '').trim().slice(0, 20);
+    if (fields.alias !== undefined)
+      upd.alias = String(fields.alias || '')
+        .trim()
+        .slice(0, 20);
     if (fields.color !== undefined) upd.color = fields.color || '#2563eb';
     if (fields.orden !== undefined) upd.orden = Number(fields.orden) || 0;
     if (fields.activo !== undefined) upd.activo = Boolean(fields.activo);
@@ -2097,7 +2278,9 @@ const db = {
 
   async reordenarBancos(ids = []) {
     if (!Array.isArray(ids)) throw errorValidacion('ids debe ser una lista');
-    const ops = ids.map(Number).filter(Number.isInteger)
+    const ops = ids
+      .map(Number)
+      .filter(Number.isInteger)
       .map((bid, i) => ({ updateOne: { filter: { _id: bid }, update: { $set: { orden: i } } } }));
     if (ops.length) await Banco.bulkWrite(ops, { ordered: false });
     return this.getBancos();
@@ -2135,7 +2318,10 @@ const db = {
       const actual = existentes.find(e => e.banco_id === bid);
       const vacio = s.monto === '' || s.monto === null || s.monto === undefined;
       if (vacio) {
-        if (actual) { await CajaMovimiento.deleteOne({ _id: actual._id }); cambios.push({ banco_id: bid, antes: actual.monto, despues: null }); }
+        if (actual) {
+          await CajaMovimiento.deleteOne({ _id: actual._id });
+          cambios.push({ banco_id: bid, antes: actual.monto, despues: null });
+        }
         continue;
       }
       const n = Number(s.monto);
@@ -2148,8 +2334,16 @@ const db = {
         }
       } else {
         await CajaMovimiento.create({
-          _id: await Counter.next('caja'), fecha, tipo: 'saldo_cuenta', concepto: `Saldo en cuenta — ${b.nombre}`,
-          monto: r2(n), metodo: 'transferencia', banco_id: bid, confirmado: null, es_especial: false, created_at: now(),
+          _id: await Counter.next('caja'),
+          fecha,
+          tipo: 'saldo_cuenta',
+          concepto: `Saldo en cuenta — ${b.nombre}`,
+          monto: r2(n),
+          metodo: 'transferencia',
+          banco_id: bid,
+          confirmado: null,
+          es_especial: false,
+          created_at: now(),
         });
         cambios.push({ banco_id: bid, antes: null, despues: r2(n) });
       }
@@ -2169,10 +2363,7 @@ const db = {
   async bancosDelDia(fecha) {
     const ayer = sumarDiasISO(fecha, -1);
     const [saldosAyer, cierreAyer, movimientos] = await Promise.all([
-      CajaMovimiento.aggregate([
-        { $match: { fecha: ayer, tipo: 'saldo_cuenta' } },
-        { $group: { _id: '$banco_id', saldo: { $sum: '$monto' } } },
-      ]),
+      CajaMovimiento.aggregate([{ $match: { fecha: ayer, tipo: 'saldo_cuenta' } }, { $group: { _id: '$banco_id', saldo: { $sum: '$monto' } } }]),
       cierrePorBanco(ayer),
       MovimientoBanco.find({ fecha }).sort({ _id: 1 }).lean(),
     ]);
@@ -2202,9 +2393,12 @@ const db = {
     const id = await Counter.next('movimientos_banco');
     try {
       await MovimientoBanco.create({
-        _id: id, ...v, descripcion: validarDescripcion(data.descripcion),
+        _id: id,
+        ...v,
+        descripcion: validarDescripcion(data.descripcion),
         idempotency_key: data.idempotency_key ? String(data.idempotency_key) : null,
-        created_by: usuario, created_at: now(),
+        created_by: usuario,
+        created_at: now(),
       });
     } catch (err) {
       if (err.code === 11000 && data.idempotency_key) {
@@ -2219,12 +2413,15 @@ const db = {
   async updateMovimientoBanco(id, data = {}, usuario = null) {
     const actual = await MovimientoBanco.findById(Number(id)).lean();
     if (!actual) throw errorNoEncontrado('Movimiento entre bancos no encontrado');
-    const v = await validarMovimientoBanco({
-      fecha: data.fecha ?? actual.fecha,
-      banco_origen_id: data.banco_origen_id ?? actual.banco_origen_id,
-      banco_destino_id: data.banco_destino_id ?? actual.banco_destino_id,
-      monto: data.monto ?? actual.monto,
-    }, actual);
+    const v = await validarMovimientoBanco(
+      {
+        fecha: data.fecha ?? actual.fecha,
+        banco_origen_id: data.banco_origen_id ?? actual.banco_origen_id,
+        banco_destino_id: data.banco_destino_id ?? actual.banco_destino_id,
+        monto: data.monto ?? actual.monto,
+      },
+      actual
+    );
     const set = { ...v, updated_by: usuario, updated_at: now() };
     if (data.descripcion !== undefined) set.descripcion = validarDescripcion(data.descripcion);
     await MovimientoBanco.updateOne({ _id: actual._id }, { $set: set });
@@ -2249,26 +2446,27 @@ const db = {
     const largo = vista === 'mes' ? 7 : vista === 'anio' ? 4 : 10;
     const k = { $substrBytes: ['$fecha', 0, largo] };
     const filtroBancos = bancos && bancos.length ? new Set(bancos.map(Number)) : null;
-    const pasaBanco = (bid) => !filtroBancos || filtroBancos.has(bid);
+    const pasaBanco = bid => !filtroBancos || filtroBancos.has(bid);
     const rango = { fecha: { $gte: desde, $lte: hasta } };
 
     const [[f], movsBanco] = await Promise.all([
       CajaMovimiento.aggregate([
         { $match: rango },
-        { $facet: {
-          periodos: [{ $group: { _id: k } }],
-          flujos: [
-            { $match: { tipo: { $in: ['gasto', 'empleado', 'ingreso_extra'] } } },
-            { $group: {
-              _id: { k, tipo: '$tipo', metodo: '$metodo', banco: '$banco_id', especial: '$es_especial' },
-              total: { $sum: '$monto' },
-            } },
-          ],
-          saldos: [
-            { $match: { tipo: 'saldo_cuenta' } },
-            { $group: { _id: { fecha: '$fecha', banco: '$banco_id' }, saldo: { $sum: '$monto' } } },
-          ],
-        } },
+        {
+          $facet: {
+            periodos: [{ $group: { _id: k } }],
+            flujos: [
+              { $match: { tipo: { $in: ['gasto', 'empleado', 'ingreso_extra'] } } },
+              {
+                $group: {
+                  _id: { k, tipo: '$tipo', metodo: '$metodo', banco: '$banco_id', especial: '$es_especial' },
+                  total: { $sum: '$monto' },
+                },
+              },
+            ],
+            saldos: [{ $match: { tipo: 'saldo_cuenta' } }, { $group: { _id: { fecha: '$fecha', banco: '$banco_id' }, saldo: { $sum: '$monto' } } }],
+          },
+        },
       ]),
       MovimientoBanco.aggregate([
         { $match: rango },
@@ -2276,9 +2474,20 @@ const db = {
       ]),
     ]);
 
-    const nuevo = () => ({ ingresosEfvo: 0, gastosEfvo: 0, gastosTrans: 0, gastosEspeciales: 0, gastosTransPorBanco: {}, ingresosTransPorBanco: {}, saldoPorBanco: {} });
+    const nuevo = () => ({
+      ingresosEfvo: 0,
+      gastosEfvo: 0,
+      gastosTrans: 0,
+      gastosEspeciales: 0,
+      gastosTransPorBanco: {},
+      ingresosTransPorBanco: {},
+      saldoPorBanco: {},
+    });
     const map = new Map(f.periodos.map(p => [p._id, nuevo()]));
-    const de = (key) => { if (!map.has(key)) map.set(key, nuevo()); return map.get(key); };
+    const de = key => {
+      if (!map.has(key)) map.set(key, nuevo());
+      return map.get(key);
+    };
 
     for (const g of f.flujos) {
       const b = de(g._id.k);
@@ -2325,7 +2534,7 @@ const db = {
     }
 
     const orden = [...map.keys()].sort();
-    const r2obj = (o) => Object.fromEntries(Object.entries(o).map(([kk, v]) => [kk, r2(v)]));
+    const r2obj = o => Object.fromEntries(Object.entries(o).map(([kk, v]) => [kk, r2(v)]));
     let prevSaldo = null;
     const periodos = orden.map(key => {
       const b = map.get(key);
@@ -2334,10 +2543,15 @@ const db = {
       prevSaldo = saldoCuentaLast;
       return {
         key,
-        ingresosEfvo: r2(b.ingresosEfvo), gastosEfvo: r2(b.gastosEfvo), gastosTrans: r2(b.gastosTrans),
-        gastosEspeciales: r2(b.gastosEspeciales), totalGastos: r2(b.gastosEfvo + b.gastosTrans),
-        saldoCuentaLast: saldoCuentaLast === null ? null : r2(saldoCuentaLast), transDelta: r2(transDelta),
-        gastosTransPorBanco: r2obj(b.gastosTransPorBanco), ingresosTransPorBanco: r2obj(b.ingresosTransPorBanco),
+        ingresosEfvo: r2(b.ingresosEfvo),
+        gastosEfvo: r2(b.gastosEfvo),
+        gastosTrans: r2(b.gastosTrans),
+        gastosEspeciales: r2(b.gastosEspeciales),
+        totalGastos: r2(b.gastosEfvo + b.gastosTrans),
+        saldoCuentaLast: saldoCuentaLast === null ? null : r2(saldoCuentaLast),
+        transDelta: r2(transDelta),
+        gastosTransPorBanco: r2obj(b.gastosTransPorBanco),
+        ingresosTransPorBanco: r2obj(b.ingresosTransPorBanco),
         saldoPorBanco: b.saldoPorBanco,
       };
     });
@@ -2353,10 +2567,7 @@ const db = {
     const sub = await getSubrubroSumatoria(subrubroId);
     const [conceptos, usos] = await Promise.all([
       ConceptoSumatoria.find({ subrubro_id: sub._id }).sort({ orden: 1, _id: 1 }).lean(),
-      MovimientoSumatoria.aggregate([
-        { $match: { subrubro_id: sub._id } },
-        { $group: { _id: '$concepto_id', cantidad: { $sum: 1 } } },
-      ]),
+      MovimientoSumatoria.aggregate([{ $match: { subrubro_id: sub._id } }, { $group: { _id: '$concepto_id', cantidad: { $sum: 1 } } }]),
     ]);
     const usosMap = new Map(usos.map(u => [u._id, u.cantidad]));
     return conceptos.map(c => ({ ...withId(c), cantidad_movimientos: usosMap.get(c._id) || 0 }));
@@ -2364,23 +2575,31 @@ const db = {
 
   async createConceptoSumatoria(subrubroId, { nombre, mostrar_en_caja = true, color = null } = {}) {
     const sub = await getSubrubroSumatoria(subrubroId);
-    const limpio = String(nombre || '').replace(/\s+/g, ' ').trim();
+    const limpio = String(nombre || '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!limpio) throw errorValidacion('Ingresá el nombre del concepto');
     if (limpio.length > CONCEPTO_MAX) throw errorValidacion(`El nombre no puede superar ${CONCEPTO_MAX} caracteres`);
     const norm = normalizarNombreConcepto(limpio);
     const dup = await ConceptoSumatoria.findOne({ subrubro_id: sub._id, nombre_normalizado: norm }).lean();
     if (dup) {
-      throw errorConflicto(dup.activo
-        ? `Ya existe el concepto "${dup.nombre}"`
-        : `Ya existe el concepto "${dup.nombre}" (desactivado): reactivalo en vez de crearlo de nuevo`);
+      throw errorConflicto(
+        dup.activo ? `Ya existe el concepto "${dup.nombre}"` : `Ya existe el concepto "${dup.nombre}" (desactivado): reactivalo en vez de crearlo de nuevo`
+      );
     }
     const ultimo = await ConceptoSumatoria.findOne({ subrubro_id: sub._id }).sort({ orden: -1 }).lean();
     const id = await Counter.next('sumatoria_conceptos');
     try {
       await ConceptoSumatoria.create({
-        _id: id, subrubro_id: sub._id, nombre: limpio, nombre_normalizado: norm,
-        mostrar_en_caja: mostrar_en_caja !== false, color: color || null,
-        activo: true, orden: (ultimo?.orden ?? -1) + 1, created_at: now(),
+        _id: id,
+        subrubro_id: sub._id,
+        nombre: limpio,
+        nombre_normalizado: norm,
+        mostrar_en_caja: mostrar_en_caja !== false,
+        color: color || null,
+        activo: true,
+        orden: (ultimo?.orden ?? -1) + 1,
+        created_at: now(),
       });
     } catch (err) {
       if (err.code === 11000) throw errorConflicto(`Ya existe el concepto "${limpio}"`);
@@ -2394,7 +2613,9 @@ const db = {
     if (!c) throw errorNoEncontrado('Concepto no encontrado');
     const upd = {};
     if (fields.nombre !== undefined) {
-      const limpio = String(fields.nombre || '').replace(/\s+/g, ' ').trim();
+      const limpio = String(fields.nombre || '')
+        .replace(/\s+/g, ' ')
+        .trim();
       if (!limpio) throw errorValidacion('Ingresá el nombre del concepto');
       if (limpio.length > CONCEPTO_MAX) throw errorValidacion(`El nombre no puede superar ${CONCEPTO_MAX} caracteres`);
       const norm = normalizarNombreConcepto(limpio);
@@ -2422,7 +2643,9 @@ const db = {
     const sub = await getSubrubroSumatoria(subrubroId);
     if (!Array.isArray(ids)) throw errorValidacion('ids debe ser una lista');
     const propios = new Set((await ConceptoSumatoria.find({ subrubro_id: sub._id }, { _id: 1 }).lean()).map(c => c._id));
-    const ops = ids.map(Number).filter(i => propios.has(i))
+    const ops = ids
+      .map(Number)
+      .filter(i => propios.has(i))
       .map((cid, i) => ({ updateOne: { filter: { _id: cid }, update: { $set: { orden: i } } } }));
     if (ops.length) await ConceptoSumatoria.bulkWrite(ops, { ordered: false });
     return this.getConceptosSumatoria(sub._id);
@@ -2486,9 +2709,12 @@ const db = {
     const id = await Counter.next('sumatoria_movimientos');
     try {
       await MovimientoSumatoria.create({
-        _id: id, ...doc, caja_mov_id: null,
+        _id: id,
+        ...doc,
+        caja_mov_id: null,
         idempotency_key: idempotency_key ? String(idempotency_key) : null,
-        created_by: usuario, created_at: now(),
+        created_by: usuario,
+        created_at: now(),
       });
     } catch (err) {
       if (err.code === 11000 && idempotency_key) {
@@ -2566,18 +2792,17 @@ const db = {
     const [[f], tarjetas] = await Promise.all([
       MovimientoSumatoria.aggregate([
         { $match: filtro },
-        { $facet: {
-          total: [{ $group: { _id: null, ...GRUPO_TOTAL } }],
-          por_mes: [{ $group: { _id: mes, ...GRUPO_TOTAL } }, { $sort: { _id: -1 } }],
-          por_concepto: [{ $group: { _id: '$concepto_id', ...GRUPO_TOTAL } }],
-          por_origen: [{ $group: { _id: '$origen', ...GRUPO_TOTAL } }],
-          celdas: [{ $group: { _id: { mes, concepto_id: '$concepto_id' }, ...GRUPO_TOTAL } }],
-        } },
+        {
+          $facet: {
+            total: [{ $group: { _id: null, ...GRUPO_TOTAL } }],
+            por_mes: [{ $group: { _id: mes, ...GRUPO_TOTAL } }, { $sort: { _id: -1 } }],
+            por_concepto: [{ $group: { _id: '$concepto_id', ...GRUPO_TOTAL } }],
+            por_origen: [{ $group: { _id: '$origen', ...GRUPO_TOTAL } }],
+            celdas: [{ $group: { _id: { mes, concepto_id: '$concepto_id' }, ...GRUPO_TOTAL } }],
+          },
+        },
       ]),
-      MovimientoSumatoria.aggregate([
-        { $match: base },
-        { $group: { _id: '$concepto_id', ...GRUPO_TOTAL } },
-      ]),
+      MovimientoSumatoria.aggregate([{ $match: base }, { $group: { _id: '$concepto_id', ...GRUPO_TOTAL } }]),
     ]);
     return {
       ...totalR2(f.total[0]),
@@ -2603,7 +2828,7 @@ const db = {
     const locales = await Local.find({ _id: { $in: [...new Set(rubros.map(r => r.local_id))] } }, { nombre: 1 }).lean();
     const rubroMap = new Map(rubros.map(r => [r._id, r]));
     const localMap = new Map(locales.map(l => [l._id, l]));
-    const etiqueta = (s) => {
+    const etiqueta = s => {
       const r = rubroMap.get(s.rubro_id);
       return { id: s._id, nombre: s.nombre, rubro_id: s.rubro_id, rubro: r?.nombre || null, local: r ? localMap.get(r.local_id)?.nombre || null : null };
     };
@@ -2632,12 +2857,14 @@ const db = {
     if (conceptos && conceptos.length) {
       pipeline.push({ $match: { 'c.nombre_normalizado': { $in: conceptos.map(normalizarNombreConcepto) } } });
     }
-    pipeline.push({ $facet: {
-      total: [{ $group: { _id: null, ...GRUPO_TOTAL } }],
-      por_subrubro: [{ $group: { _id: '$subrubro_id', ...GRUPO_TOTAL } }],
-      por_concepto: [{ $group: { _id: '$c.nombre_normalizado', ...GRUPO_TOTAL } }],
-      celdas: [{ $group: { _id: { s: '$subrubro_id', k: '$c.nombre_normalizado' }, ...GRUPO_TOTAL } }],
-    } });
+    pipeline.push({
+      $facet: {
+        total: [{ $group: { _id: null, ...GRUPO_TOTAL } }],
+        por_subrubro: [{ $group: { _id: '$subrubro_id', ...GRUPO_TOTAL } }],
+        por_concepto: [{ $group: { _id: '$c.nombre_normalizado', ...GRUPO_TOTAL } }],
+        celdas: [{ $group: { _id: { s: '$subrubro_id', k: '$c.nombre_normalizado' }, ...GRUPO_TOTAL } }],
+      },
+    });
     const [f] = await MovimientoSumatoria.aggregate(pipeline);
     const subMap = new Map(subs.map(s => [s._id, s]));
     return {
@@ -2662,13 +2889,18 @@ const db = {
     const movs = await MovimientoSumatoria.find({ _id: { $in: ids } }, { concepto_id: 1, descripcion: 1, origen: 1 }).lean();
     const conceptos = await ConceptoSumatoria.find({ _id: { $in: [...new Set(movs.map(m => m.concepto_id))] } }, { nombre: 1, color: 1 }).lean();
     const cMap = new Map(conceptos.map(c => [c._id, c]));
-    return new Map(movs.map(m => [m._id, {
-      id: m._id,
-      concepto_id: m.concepto_id,
-      concepto_nombre: cMap.get(m.concepto_id)?.nombre || null,
-      color: cMap.get(m.concepto_id)?.color || null,
-      descripcion: m.descripcion || '',
-    }]));
+    return new Map(
+      movs.map(m => [
+        m._id,
+        {
+          id: m._id,
+          concepto_id: m.concepto_id,
+          concepto_nombre: cMap.get(m.concepto_id)?.nombre || null,
+          color: cMap.get(m.concepto_id)?.color || null,
+          descripcion: m.descripcion || '',
+        },
+      ])
+    );
   },
 
   async getConfig() {

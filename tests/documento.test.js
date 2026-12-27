@@ -27,7 +27,8 @@ describe('documento (factura/remito)', () => {
   beforeEach(bootstrap);
 
   it('crear factura con documento=remito guarda remito', async () => {
-    const res = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const res = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'remito' });
     expect(res.status).toBe(200);
@@ -35,12 +36,14 @@ describe('documento (factura/remito)', () => {
   });
 
   it('actualizar factura de remito → factura', async () => {
-    const create = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const create = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'remito' });
     const id = create.body.id;
 
-    const upd = await request(app).put(`/api/movimientos/${id}`)
+    const upd = await request(app)
+      .put(`/api/movimientos/${id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'factura' });
     expect(upd.status).toBe(200);
@@ -51,12 +54,14 @@ describe('documento (factura/remito)', () => {
   });
 
   it('actualizar factura de factura → remito', async () => {
-    const create = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const create = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'factura' });
     const id = create.body.id;
 
-    const upd = await request(app).put(`/api/movimientos/${id}`)
+    const upd = await request(app)
+      .put(`/api/movimientos/${id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'remito' });
     expect(upd.status).toBe(200);
@@ -70,9 +75,11 @@ describe('documento (factura/remito)', () => {
 describe('remito → efectivo automático + Caja del Día', () => {
   beforeEach(bootstrap);
 
-  const crearRemito = (extra = {}) => request(app).post(`/api/movimientos/${subrubroId}`)
-    .set('Authorization', `Bearer ${adminToken}`)
-    .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'remito', ...extra });
+  const crearRemito = (extra = {}) =>
+    request(app)
+      .post(`/api/movimientos/${subrubroId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'remito', ...extra });
 
   it('un remito se guarda con metodo_pago=efectivo', async () => {
     const res = await crearRemito();
@@ -94,8 +101,8 @@ describe('remito → efectivo automático + Caja del Día', () => {
     expect(caja).not.toBeNull();
     expect(caja.tipo).toBe('gasto');
     expect(caja.metodo).toBe('efectivo');
-    expect(caja.confirmado).toBe(false);   // pendiente: aparece pero no descuenta aún
-    expect(caja.auto_sync).toBe(false);    // fuera del reconciliador de vencimientos
+    expect(caja.confirmado).toBe(false); // pendiente: aparece pero no descuenta aún
+    expect(caja.auto_sync).toBe(false); // fuera del reconciliador de vencimientos
     expect(caja.monto).toBe(100);
     expect(caja.fecha).toBe('2025-01-01');
     expect(caja.subrubro_id).toBe(subrubroId);
@@ -103,8 +110,7 @@ describe('remito → efectivo automático + Caja del Día', () => {
 
   it('el gasto de caja aparece en GET /api/caja de esa fecha', async () => {
     await crearRemito();
-    const caja = await request(app).get('/api/caja?fecha=2025-01-01')
-      .set('Authorization', `Bearer ${adminToken}`);
+    const caja = await request(app).get('/api/caja?fecha=2025-01-01').set('Authorization', `Bearer ${adminToken}`);
     const gasto = caja.body.find(m => m.tipo === 'gasto' && m.metodo === 'efectivo');
     expect(gasto).toBeTruthy();
     expect(gasto.monto).toBe(100);
@@ -112,7 +118,8 @@ describe('remito → efectivo automático + Caja del Día', () => {
 
   it('editar el monto del remito actualiza el gasto de caja', async () => {
     const res = await crearRemito();
-    await request(app).put(`/api/movimientos/${res.body.id}`)
+    await request(app)
+      .put(`/api/movimientos/${res.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 250, fecha: '2025-01-01', tipo: 'factura', documento: 'remito' });
     const caja = await CajaMovimiento.findOne({ movimiento_id: res.body.id }).lean();
@@ -122,8 +129,7 @@ describe('remito → efectivo automático + Caja del Día', () => {
   it('borrar un remito elimina su gasto de caja', async () => {
     const res = await crearRemito();
     expect(await CajaMovimiento.countDocuments({ movimiento_id: res.body.id })).toBe(1);
-    const del = await request(app).delete(`/api/movimientos/${res.body.id}`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    const del = await request(app).delete(`/api/movimientos/${res.body.id}`).set('Authorization', `Bearer ${adminToken}`);
     expect(del.status).toBe(200);
     expect(await CajaMovimiento.countDocuments({ movimiento_id: res.body.id })).toBe(0);
   });
@@ -131,18 +137,21 @@ describe('remito → efectivo automático + Caja del Día', () => {
   it('cambiar remito → factura elimina el gasto de caja', async () => {
     const res = await crearRemito();
     expect(await CajaMovimiento.countDocuments({ movimiento_id: res.body.id })).toBe(1);
-    await request(app).put(`/api/movimientos/${res.body.id}`)
+    await request(app)
+      .put(`/api/movimientos/${res.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'factura' });
     expect(await CajaMovimiento.countDocuments({ movimiento_id: res.body.id })).toBe(0);
   });
 
   it('cambiar factura → remito crea el gasto de caja', async () => {
-    const create = await request(app).post(`/api/movimientos/${subrubroId}`)
+    const create = await request(app)
+      .post(`/api/movimientos/${subrubroId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'factura' });
     expect(await CajaMovimiento.countDocuments({ movimiento_id: create.body.id })).toBe(0);
-    await request(app).put(`/api/movimientos/${create.body.id}`)
+    await request(app)
+      .put(`/api/movimientos/${create.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', tipo: 'factura', documento: 'remito' });
     const caja = await CajaMovimiento.findOne({ movimiento_id: create.body.id }).lean();
@@ -153,12 +162,13 @@ describe('remito → efectivo automático + Caja del Día', () => {
   it('el gasto de caja se agenda en la fecha de vencimiento del remito, no la de emisión', async () => {
     const res = await crearRemito({ fecha_vencimiento: '2025-01-15' });
     const caja = await CajaMovimiento.findOne({ movimiento_id: res.body.id }).lean();
-    expect(caja.fecha).toBe('2025-01-15');   // vencimiento, no emisión (2025-01-01)
+    expect(caja.fecha).toBe('2025-01-15'); // vencimiento, no emisión (2025-01-01)
   });
 
   it('editar el vencimiento del remito reagenda el gasto de caja', async () => {
     const res = await crearRemito({ fecha_vencimiento: '2025-01-15' });
-    await request(app).put(`/api/movimientos/${res.body.id}`)
+    await request(app)
+      .put(`/api/movimientos/${res.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100, fecha: '2025-01-01', fecha_vencimiento: '2025-01-20', tipo: 'factura', documento: 'remito' });
     const caja = await CajaMovimiento.findOne({ movimiento_id: res.body.id }).lean();
@@ -166,7 +176,7 @@ describe('remito → efectivo automático + Caja del Día', () => {
   });
 
   it('un remito sin vencimiento cae a la fecha de emisión', async () => {
-    const res = await crearRemito();   // sin fecha_vencimiento y subrubro sin criterio
+    const res = await crearRemito(); // sin fecha_vencimiento y subrubro sin criterio
     const caja = await CajaMovimiento.findOne({ movimiento_id: res.body.id }).lean();
     expect(caja.fecha).toBe('2025-01-01');
   });

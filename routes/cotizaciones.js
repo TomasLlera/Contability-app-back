@@ -36,19 +36,14 @@ function normalizar(item, clave, nombre) {
 }
 
 async function traerCotizaciones() {
-  const [dolares, euro] = await Promise.all([
-    fetchJson(`${API}/dolares`),
-    fetchJson(`${API}/cotizaciones/eur`),
-  ]);
+  const [dolares, euro] = await Promise.all([fetchJson(`${API}/dolares`), fetchJson(`${API}/cotizaciones/eur`)]);
 
   // La API devuelve más casas de las que mostramos; respetamos el orden de CASAS_DOLAR.
   const lista = Array.isArray(dolares) ? dolares : [];
-  const dolar = CASAS_DOLAR
-    .map(casa => {
-      const item = lista.find(d => d.casa === casa);
-      return item ? normalizar(item, casa, item.nombre) : null;
-    })
-    .filter(Boolean);
+  const dolar = CASAS_DOLAR.map(casa => {
+    const item = lista.find(d => d.casa === casa);
+    return item ? normalizar(item, casa, item.nombre) : null;
+  }).filter(Boolean);
 
   return {
     dolar,

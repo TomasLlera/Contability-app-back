@@ -9,8 +9,12 @@ setupTestDb();
 async function crearUser(usuario, password, role = 'admin') {
   const id = await Counter.next('users');
   await User.create({
-    _id: id, usuario, password_hash: await bcrypt.hash(password, 4),
-    role, activo: true, created_at: new Date().toISOString(),
+    _id: id,
+    usuario,
+    password_hash: await bcrypt.hash(password, 4),
+    role,
+    activo: true,
+    created_at: new Date().toISOString(),
   });
   return id;
 }
@@ -18,8 +22,7 @@ async function crearUser(usuario, password, role = 'admin') {
 describe('POST /api/auth/login', () => {
   it('rechaza credenciales inválidas y registra login_failed', async () => {
     await crearUser('tomas', 'secreta123');
-    const res = await request(app).post('/api/auth/login')
-      .send({ usuario: 'tomas', password: 'wrong' });
+    const res = await request(app).post('/api/auth/login').send({ usuario: 'tomas', password: 'wrong' });
     expect(res.status).toBe(401);
 
     const audits = await Audit.find({ accion: 'login_failed' }).lean();
@@ -29,8 +32,7 @@ describe('POST /api/auth/login', () => {
 
   it('devuelve token y rol y registra login', async () => {
     await crearUser('tomas', 'secreta123', 'admin');
-    const res = await request(app).post('/api/auth/login')
-      .send({ usuario: 'tomas', password: 'secreta123' });
+    const res = await request(app).post('/api/auth/login').send({ usuario: 'tomas', password: 'secreta123' });
     expect(res.status).toBe(200);
     expect(res.body.token).toBeDefined();
     expect(res.body.role).toBe('admin');
@@ -40,8 +42,7 @@ describe('POST /api/auth/login', () => {
   });
 
   it('usuario inexistente registra login_failed sin user_id', async () => {
-    const res = await request(app).post('/api/auth/login')
-      .send({ usuario: 'fantasma', password: 'x' });
+    const res = await request(app).post('/api/auth/login').send({ usuario: 'fantasma', password: 'x' });
     expect(res.status).toBe(401);
     const audit = await Audit.findOne({ accion: 'login_failed' }).lean();
     expect(audit.diff.motivo).toBe('usuario_no_encontrado');
@@ -55,17 +56,14 @@ describe('Middleware JWT', () => {
   });
 
   it('bloquea con token inválido', async () => {
-    const res = await request(app).get('/api/locales')
-      .set('Authorization', 'Bearer xx.yy.zz');
+    const res = await request(app).get('/api/locales').set('Authorization', 'Bearer xx.yy.zz');
     expect(res.status).toBe(401);
   });
 
   it('pasa con token válido', async () => {
     await crearUser('tomas', 'secreta123');
-    const login = await request(app).post('/api/auth/login')
-      .send({ usuario: 'tomas', password: 'secreta123' });
-    const res = await request(app).get('/api/locales')
-      .set('Authorization', `Bearer ${login.body.token}`);
+    const login = await request(app).post('/api/auth/login').send({ usuario: 'tomas', password: 'secreta123' });
+    const res = await request(app).get('/api/locales').set('Authorization', `Bearer ${login.body.token}`);
     expect(res.status).toBe(200);
   });
 });

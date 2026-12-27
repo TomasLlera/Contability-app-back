@@ -5,7 +5,7 @@ const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
 
 const nowTs = () => new Date().toISOString();
-const withId = doc => doc ? { ...doc, id: doc._id } : doc;
+const withId = doc => (doc ? { ...doc, id: doc._id } : doc);
 
 // Tipos de pago con tarjeta. El orden es el que usa el front para las 5 columnas.
 const TIPOS = ['qr', 'debito', 'credito', 'prepaga', 'mercado_pago'];
@@ -13,13 +13,13 @@ const TIPOS = ['qr', 'debito', 'credito', 'prepaga', 'mercado_pago'];
 // Tipos de venta del sistema. El orden es el que usa el front para las 2 columnas.
 const TIPOS_VENTA = ['ticket', 'facturado'];
 
-const round2 = (n) => Math.round(((n || 0) + Number.EPSILON) * 100) / 100;
+const round2 = n => Math.round(((n || 0) + Number.EPSILON) * 100) / 100;
 
 // IVA débito fiscal: se aplica directo sobre el total facturado (total × 0,21), no se
 // despeja de un precio final (total ÷ 1,21 × 0,21) — es el criterio con el que se
 // cargan los totales. Solo lo facturado lo genera; el ticket no.
 const IVA_ALICUOTA = 0.21;
-const ivaDe = (total) => round2((total || 0) * IVA_ALICUOTA);
+const ivaDe = total => round2((total || 0) * IVA_ALICUOTA);
 
 // Umbral por debajo del cual dos totales se consideran iguales. Los totales salen de
 // sumar decimales, así que exigir igualdad exacta marcaría diferencias que no
@@ -38,7 +38,7 @@ function parseFecha(value) {
 }
 
 // 'YYYY-MM' válido, o null.
-const parseMes = (value) => (/^\d{4}-\d{2}$/.test(value || '') ? value : null);
+const parseMes = value => (/^\d{4}-\d{2}$/.test(value || '') ? value : null);
 
 function parseMonto(value) {
   if (value === undefined || value === null || value === '') return NaN;
@@ -53,12 +53,12 @@ function mesAnterior(mes) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-const diasDelMes = (mes) => {
+const diasDelMes = mes => {
   const [y, m] = mes.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 };
 
-const diaDe = (fecha) => Number(fecha.slice(8, 10));
+const diaDe = fecha => Number(fecha.slice(8, 10));
 
 const { hoyLocal } = require('../utils/tz');
 const hoyStr = () => hoyLocal();
@@ -77,12 +77,14 @@ function proximoDiaDeCarga(ultimaFecha) {
 }
 
 // Construye el handler de /proximo-dia para un modelo con campo `fecha`.
-const proximoDiaHandler = (Model) => async (req, res, next) => {
+const proximoDiaHandler = Model => async (req, res, next) => {
   try {
     const ultimo = await Model.findOne({}, { fecha: 1 }).sort({ fecha: -1 }).lean();
     const fecha = proximoDiaDeCarga(ultimo?.fecha);
     res.json({ fecha, ultima_carga: ultimo?.fecha || null, hoy: hoyStr() });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };
 
 // Diferencia absoluta + porcentual contra el mes anterior.
@@ -107,27 +109,40 @@ function compararTotales(total_tarjetas, total_facturado) {
 
   if (total_tarjetas === 0 && total_facturado === 0) {
     return {
-      diferencia: 0, porcentaje: null, alerta: false, estado: 'sin_datos',
+      diferencia: 0,
+      porcentaje: null,
+      alerta: false,
+      estado: 'sin_datos',
       mensaje: 'Todavía no hay datos cargados en este mes',
       sugerencia: null,
     };
   }
   if (Math.abs(diferencia) <= TOLERANCIA) {
     return {
-      diferencia, porcentaje, alerta: false, estado: 'coincide',
+      diferencia,
+      porcentaje,
+      alerta: false,
+      estado: 'coincide',
       mensaje: 'Coincide: lo cobrado con tarjeta está facturado',
       sugerencia: null,
     };
   }
   if (diferencia > 0) {
     return {
-      diferencia, porcentaje, alerta: true, estado: 'faltan_en_sistema',
+      diferencia,
+      porcentaje,
+      alerta: true,
+      estado: 'faltan_en_sistema',
       mensaje: 'Hay ventas cobradas por tarjeta que no están facturadas',
-      sugerencia: 'Revisá los cierres del mes: puede haber ventas cargadas como ticket que en realidad se facturaron, o facturación sin cargar en Registro → Venta Sistema.',
+      sugerencia:
+        'Revisá los cierres del mes: puede haber ventas cargadas como ticket que en realidad se facturaron, o facturación sin cargar en Registro → Venta Sistema.',
     };
   }
   return {
-    diferencia, porcentaje, alerta: true, estado: 'faltan_en_tarjetas',
+    diferencia,
+    porcentaje,
+    alerta: true,
+    estado: 'faltan_en_tarjetas',
     mensaje: 'Hay ventas facturadas que no entraron por tarjeta',
     sugerencia: 'Puede ser facturación cobrada en efectivo o por transferencia (no pasa por tarjeta), o cargas de tarjeta pendientes.',
   };
@@ -148,7 +163,7 @@ function bloquesSemana(dias) {
 // devuelve el documento crudo (no aplica los defaults de mongoose): se leen como
 // 'ticket', el criterio conservador — no inventa IVA sobre facturación que nunca se
 // declaró como tal. Se reclasifican editando la fila.
-const tipoVenta = (v) => (TIPOS_VENTA.includes(v.tipo) ? v.tipo : 'ticket');
+const tipoVenta = v => (TIPOS_VENTA.includes(v.tipo) ? v.tipo : 'ticket');
 
 // Totales por tipo de venta. Siempre devuelve las 2 claves (aunque estén en 0) para
 // que el front pueda renderizar las 2 columnas fijas.
@@ -164,10 +179,10 @@ function agruparVentasPorTipo(ventas) {
 }
 
 // El total del mes/día es SIEMPRE ticket + facturado.
-const totalVentasDe = (porTipo) => round2(TIPOS_VENTA.reduce((s, t) => s + porTipo[t].total, 0));
+const totalVentasDe = porTipo => round2(TIPOS_VENTA.reduce((s, t) => s + porTipo[t].total, 0));
 
 // Toda venta sale con `tipo` resuelto, así el front nunca tiene que adivinarlo.
-const ventaOut = (v) => ({ ...withId(v), tipo: tipoVenta(v) });
+const ventaOut = v => ({ ...withId(v), tipo: tipoVenta(v) });
 
 // Acumulados de un conjunto de ventas: los 2 subtotales, el total (su suma) y el IVA
 // 21% del facturado. Es la forma que consumen el día, el mes y el mes anterior.
@@ -190,7 +205,9 @@ router.get('/ventas-sistema', async (req, res, next) => {
     const filtro = parseMes(req.query.mes) ? { mes: req.query.mes } : {};
     const ventas = await VentaSistema.find(filtro).sort({ fecha: -1, _id: -1 }).lean();
     res.json(ventas.map(ventaOut));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/registro/ventas-sistema/dia/:fecha — 2 columnas (ticket/facturado), total
@@ -205,10 +222,14 @@ router.get('/ventas-sistema/dia/:fecha', async (req, res, next) => {
     if (!fecha) return res.status(400).json({ error: 'Fecha inválida' });
     const ventas = await VentaSistema.find({ fecha }).sort({ _id: -1 }).lean();
     res.json({
-      fecha, ...acumuladoVentas(ventas),
-      cantidad: ventas.length, ventas: ventas.map(ventaOut),
+      fecha,
+      ...acumuladoVentas(ventas),
+      cantidad: ventas.length,
+      ventas: ventas.map(ventaOut),
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/registro/ventas-sistema/mes/:mes — acumulados, comparativa con el mes
@@ -219,10 +240,7 @@ router.get('/ventas-sistema/mes/:mes', async (req, res, next) => {
     if (!mes) return res.status(400).json({ error: 'Mes inválido (formato YYYY-MM)' });
     const prev = mesAnterior(mes);
 
-    const [ventas, ventasPrev] = await Promise.all([
-      VentaSistema.find({ mes }).sort({ fecha: 1, _id: 1 }).lean(),
-      VentaSistema.find({ mes: prev }).lean(),
-    ]);
+    const [ventas, ventasPrev] = await Promise.all([VentaSistema.find({ mes }).sort({ fecha: 1, _id: 1 }).lean(), VentaSistema.find({ mes: prev }).lean()]);
 
     const acum = acumuladoVentas(ventas);
     const acumPrev = acumuladoVentas(ventasPrev);
@@ -234,8 +252,10 @@ router.get('/ventas-sistema/mes/:mes', async (req, res, next) => {
     // apilarlos en la evolución diaria.
     const dias = diasDelMes(mes);
     const serie = Array.from({ length: dias }, (_, i) => ({
-      dia: i + 1, fecha: `${mes}-${String(i + 1).padStart(2, '0')}`,
-      ...Object.fromEntries(TIPOS_VENTA.map(t => [t, 0])), total: 0,
+      dia: i + 1,
+      fecha: `${mes}-${String(i + 1).padStart(2, '0')}`,
+      ...Object.fromEntries(TIPOS_VENTA.map(t => [t, 0])),
+      total: 0,
     }));
     for (const v of ventas) {
       const d = serie[diaDe(v.fecha) - 1];
@@ -267,26 +287,39 @@ router.get('/ventas-sistema/mes/:mes', async (req, res, next) => {
     };
 
     res.json({
-      mes, cantidad: ventas.length,
+      mes,
+      cantidad: ventas.length,
       // total, total_ticket, total_facturado, iva_21 (21% del facturado), alicuota, por_tipo
       ...acum,
       mes_anterior: {
-        mes: prev, total: totalPrev,
-        total_ticket: acumPrev.total_ticket, total_facturado: acumPrev.total_facturado,
-        iva_21: acumPrev.iva_21, serie: seriePrev,
+        mes: prev,
+        total: totalPrev,
+        total_ticket: acumPrev.total_ticket,
+        total_facturado: acumPrev.total_facturado,
+        iva_21: acumPrev.iva_21,
+        serie: seriePrev,
       },
       comparativa: comparar(total, totalPrev),
       // Cada tipo contra el mismo tipo del mes anterior.
-      comparativa_tipos: Object.fromEntries(TIPOS_VENTA.map(t => [
-        t, {
-          actual: acum.por_tipo[t].total, anterior: acumPrev.por_tipo[t].total,
-          ...comparar(acum.por_tipo[t].total, acumPrev.por_tipo[t].total),
-        },
-      ])),
-      serie, quincenas, semanas, stats,
+      comparativa_tipos: Object.fromEntries(
+        TIPOS_VENTA.map(t => [
+          t,
+          {
+            actual: acum.por_tipo[t].total,
+            anterior: acumPrev.por_tipo[t].total,
+            ...comparar(acum.por_tipo[t].total, acumPrev.por_tipo[t].total),
+          },
+        ])
+      ),
+      serie,
+      quincenas,
+      semanas,
+      stats,
       ventas: ventas.map(ventaOut),
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post('/ventas-sistema', requireAdmin, audit('venta_sistema'), async (req, res, next) => {
@@ -302,13 +335,20 @@ router.post('/ventas-sistema', requireAdmin, audit('venta_sistema'), async (req,
 
     const id = await Counter.next('ventas_sistema');
     const venta = await VentaSistema.create({
-      _id: id, tipo, fecha, mes: fecha.slice(0, 7), monto,
+      _id: id,
+      tipo,
+      fecha,
+      mes: fecha.slice(0, 7),
+      monto,
       concepto: (req.body.concepto || '').toString().trim(),
       user_id: req.user?.userId ?? null,
-      created_at: nowTs(), updated_at: nowTs(),
+      created_at: nowTs(),
+      updated_at: nowTs(),
     });
     res.json(ventaOut(venta.toObject()));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.put('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async (req, res, next) => {
@@ -322,7 +362,8 @@ router.put('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async (r
     if (req.body.fecha !== undefined) {
       const fecha = parseFecha(req.body.fecha);
       if (!fecha) return res.status(400).json({ error: 'Fecha inválida' });
-      upd.fecha = fecha; upd.mes = fecha.slice(0, 7);
+      upd.fecha = fecha;
+      upd.mes = fecha.slice(0, 7);
     }
     if (req.body.monto !== undefined) {
       const monto = parseMonto(req.body.monto);
@@ -334,7 +375,9 @@ router.put('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async (r
     const venta = await VentaSistema.findByIdAndUpdate(Number(req.params.id), upd, { new: true }).lean();
     if (!venta) return res.status(404).json({ error: 'Venta no encontrada' });
     res.json(ventaOut(venta));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.delete('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async (req, res, next) => {
@@ -342,7 +385,9 @@ router.delete('/ventas-sistema/:id', requireAdmin, audit('venta_sistema'), async
     const venta = await VentaSistema.findByIdAndDelete(Number(req.params.id));
     if (!venta) return res.status(404).json({ error: 'Venta no encontrada' });
     res.json({ ok: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Totales por tipo a partir de una lista de transacciones. Siempre devuelve las 5
@@ -372,7 +417,7 @@ function agruparPorEmpleado(txs) {
   return Object.values(map).sort((a, b) => b.total - a.total);
 }
 
-const totalDe = (porTipo) => TIPOS.reduce((s, t) => s + porTipo[t].total, 0);
+const totalDe = porTipo => TIPOS.reduce((s, t) => s + porTipo[t].total, 0);
 
 // GET /api/registro/tarjetas?mes=YYYY-MM — listado plano
 router.get('/tarjetas', async (req, res, next) => {
@@ -380,7 +425,9 @@ router.get('/tarjetas', async (req, res, next) => {
     const filtro = parseMes(req.query.mes) ? { mes: req.query.mes } : {};
     const txs = await TarjetaTransaccion.find(filtro).sort({ fecha: -1, _id: -1 }).lean();
     res.json(txs.map(withId));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/registro/tarjetas/dia/:fecha — 4 columnas + total consolidado + detalle
@@ -395,11 +442,15 @@ router.get('/tarjetas/dia/:fecha', async (req, res, next) => {
     const por_tipo = agruparPorTipo(txs);
     const total = totalDe(por_tipo);
     res.json({
-      fecha, por_tipo, total,
+      fecha,
+      por_tipo,
+      total,
       por_empleado: agruparPorEmpleado(txs),
       transacciones: txs.map(withId),
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/registro/tarjetas/mes/:mes — acumulado por tipo, comparativa con el mes
@@ -422,8 +473,10 @@ router.get('/tarjetas/mes/:mes', async (req, res, next) => {
 
     const dias = diasDelMes(mes);
     const serie = Array.from({ length: dias }, (_, i) => ({
-      dia: i + 1, fecha: `${mes}-${String(i + 1).padStart(2, '0')}`,
-      ...Object.fromEntries(TIPOS.map(t => [t, 0])), total: 0,
+      dia: i + 1,
+      fecha: `${mes}-${String(i + 1).padStart(2, '0')}`,
+      ...Object.fromEntries(TIPOS.map(t => [t, 0])),
+      total: 0,
     }));
     for (const t of txs) {
       const d = serie[diaDe(t.fecha) - 1];
@@ -433,12 +486,14 @@ router.get('/tarjetas/mes/:mes', async (req, res, next) => {
     }
 
     // Comparativa por tipo: cada tipo contra el mismo tipo del mes anterior.
-    const comparativa_tipos = Object.fromEntries(TIPOS.map(t => [
-      t, { actual: por_tipo[t].total, anterior: por_tipo_prev[t].total, ...comparar(por_tipo[t].total, por_tipo_prev[t].total) },
-    ]));
+    const comparativa_tipos = Object.fromEntries(
+      TIPOS.map(t => [t, { actual: por_tipo[t].total, anterior: por_tipo_prev[t].total, ...comparar(por_tipo[t].total, por_tipo_prev[t].total) }])
+    );
 
     res.json({
-      mes, total, por_tipo,
+      mes,
+      total,
+      por_tipo,
       mes_anterior: { mes: prev, total: totalPrev, por_tipo: por_tipo_prev },
       comparativa: comparar(total, totalPrev),
       comparativa_tipos,
@@ -446,7 +501,9 @@ router.get('/tarjetas/mes/:mes', async (req, res, next) => {
       serie,
       transacciones: txs.map(withId),
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post('/tarjetas', requireAdmin, audit('tarjeta'), async (req, res, next) => {
@@ -460,15 +517,22 @@ router.post('/tarjetas', requireAdmin, audit('tarjeta'), async (req, res, next) 
 
     const id = await Counter.next('tarjetas');
     const tx = await TarjetaTransaccion.create({
-      _id: id, tipo, fecha, mes: fecha.slice(0, 7), monto,
+      _id: id,
+      tipo,
+      fecha,
+      mes: fecha.slice(0, 7),
+      monto,
       empleado: (req.body.empleado || '').toString().trim(),
       user_id: req.user?.userId ?? null,
       // retencion_pct / monto_neto / fecha_acreditacion quedan en null a propósito:
       // la infraestructura está lista pero la lógica todavía no se activó (ver models.js).
-      created_at: nowTs(), updated_at: nowTs(),
+      created_at: nowTs(),
+      updated_at: nowTs(),
     });
     res.json(withId(tx.toObject()));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.put('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, next) => {
@@ -482,7 +546,8 @@ router.put('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, nex
     if (req.body.fecha !== undefined) {
       const fecha = parseFecha(req.body.fecha);
       if (!fecha) return res.status(400).json({ error: 'Fecha inválida' });
-      upd.fecha = fecha; upd.mes = fecha.slice(0, 7);
+      upd.fecha = fecha;
+      upd.mes = fecha.slice(0, 7);
     }
     if (req.body.monto !== undefined) {
       const monto = parseMonto(req.body.monto);
@@ -494,7 +559,9 @@ router.put('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, nex
     const tx = await TarjetaTransaccion.findByIdAndUpdate(Number(req.params.id), upd, { new: true }).lean();
     if (!tx) return res.status(404).json({ error: 'Transacción no encontrada' });
     res.json(withId(tx));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.delete('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, next) => {
@@ -502,7 +569,9 @@ router.delete('/tarjetas/:id', requireAdmin, audit('tarjeta'), async (req, res, 
     const tx = await TarjetaTransaccion.findByIdAndDelete(Number(req.params.id));
     if (!tx) return res.status(404).json({ error: 'Transacción no encontrada' });
     res.json({ ok: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/registro/comparativa-ventas/:mes  (mes = 'YYYY-MM')
@@ -534,8 +603,11 @@ router.get('/comparativa-ventas/:mes', async (req, res, next) => {
     // acompañe al calendario del mes y no salte días.
     const dias = diasDelMes(mes);
     const por_dia = Array.from({ length: dias }, (_, i) => ({
-      dia: i + 1, fecha: `${mes}-${String(i + 1).padStart(2, '0')}`,
-      total_facturado: 0, total_ticket: 0, total_tarjetas: 0,
+      dia: i + 1,
+      fecha: `${mes}-${String(i + 1).padStart(2, '0')}`,
+      total_facturado: 0,
+      total_ticket: 0,
+      total_tarjetas: 0,
     }));
     for (const t of txs) por_dia[diaDe(t.fecha) - 1].total_tarjetas += t.monto || 0;
     for (const v of ventas) {
@@ -551,18 +623,26 @@ router.get('/comparativa-ventas/:mes', async (req, res, next) => {
     }
 
     res.json({
-      mes, anio: Number(mes.slice(0, 4)), tolerancia: TOLERANCIA,
+      mes,
+      anio: Number(mes.slice(0, 4)),
+      tolerancia: TOLERANCIA,
       // Los dos números del cruce.
-      total_facturado, total_tarjetas,
+      total_facturado,
+      total_tarjetas,
       venta_sistema: {
-        total: acum.total, total_ticket: acum.total_ticket, total_facturado,
-        iva_21: acum.iva_21, cantidad: ventas.length,
+        total: acum.total,
+        total_ticket: acum.total_ticket,
+        total_facturado,
+        iva_21: acum.iva_21,
+        cantidad: ventas.length,
       },
       tarjetas: { total: total_tarjetas, transacciones: txs.length, por_tipo },
       ...compararTotales(total_tarjetas, total_facturado),
       por_dia,
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

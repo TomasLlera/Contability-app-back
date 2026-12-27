@@ -14,7 +14,10 @@ async function main() {
   const dry = process.argv.includes('--dry');
   const recompute = process.argv.includes('--recompute');
   const uri = process.env.MONGODB_URI;
-  if (!uri) { console.error('MONGODB_URI no definida'); process.exit(1); }
+  if (!uri) {
+    console.error('MONGODB_URI no definida');
+    process.exit(1);
+  }
 
   await mongoose.connect(uri);
   console.log(`Conectado a Mongo${dry ? ' (DRY RUN)' : ''}${recompute ? ' (RECOMPUTE)' : ''}`);
@@ -79,4 +82,7 @@ async function main() {
   await mongoose.disconnect();
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

@@ -7,12 +7,7 @@
 // eso la zona se resuelve siempre explícita en vez de confiar en la del proceso.
 const TZ = process.env.APP_TZ || 'America/Argentina/Buenos_Aires';
 
-const partes = (d, opts) =>
-  Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: TZ, ...opts })
-      .formatToParts(d)
-      .map(p => [p.type, p.value])
-  );
+const partes = (d, opts) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, ...opts }).formatToParts(d).map(p => [p.type, p.value]));
 
 // 'YYYY-MM-DD' del día en curso.
 function hoyLocal(d = new Date()) {
@@ -42,11 +37,9 @@ function sumarDias(fecha, n) {
 const restarDias = (fecha, n) => sumarDias(fecha, -n);
 
 // Día de la semana (0-6) de una fecha 'YYYY-MM-DD'.
-const diaSemanaDeFecha = (fecha) => new Date(`${fecha}T00:00:00Z`).getUTCDay();
+const diaSemanaDeFecha = fecha => new Date(`${fecha}T00:00:00Z`).getUTCDay();
 
 // 'YYYY-MM-DD' que además es un día real del calendario (descarta 2026-02-30).
-const esFechaValida = (f) =>
-  typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) &&
-  new Date(`${f}T00:00:00Z`).toISOString().slice(0, 10) === f;
+const esFechaValida = f => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) && new Date(`${f}T00:00:00Z`).toISOString().slice(0, 10) === f;
 
 module.exports = { hoyLocal, diaSemanaLocal, minutosDelDiaLocal, sumarDias, restarDias, diaSemanaDeFecha, esFechaValida };

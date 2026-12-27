@@ -12,7 +12,7 @@ const { User } = require('../models');
 const CACHE_MS = 30 * 1000;
 const cache = new Map(); // clave → { user: { _id, usuario, role }, expira }
 
-const claveDe = (decoded) => (decoded.userId != null ? `id:${decoded.userId}` : `u:${decoded.usuario}`);
+const claveDe = decoded => (decoded.userId != null ? `id:${decoded.userId}` : `u:${decoded.usuario}`);
 
 async function usuarioVigente(decoded) {
   const clave = claveDe(decoded);
@@ -20,16 +20,17 @@ async function usuarioVigente(decoded) {
   if (hit && hit.expira > Date.now()) return hit.user;
   const filtro = decoded.userId != null ? { _id: Number(decoded.userId) } : { usuario: decoded.usuario };
   const u = await User.findOne(filtro, { usuario: 1, role: 1, activo: 1, token_version: 1 }).lean();
-  const user = u && u.activo !== false
-    ? { _id: u._id, usuario: u.usuario, role: u.role, token_version: u.token_version || 0 }
-    : null;
+  const user = u && u.activo !== false ? { _id: u._id, usuario: u.usuario, role: u.role, token_version: u.token_version || 0 } : null;
   // Solo se cachean los válidos: un rechazo se vuelve a consultar siempre.
   if (user) cache.set(clave, { user, expira: Date.now() + CACHE_MS });
   return user;
 }
 
 function invalidarUsuario(id) {
-  if (id == null) { cache.clear(); return; }
+  if (id == null) {
+    cache.clear();
+    return;
+  }
   cache.delete(`id:${Number(id)}`);
   // Tokens viejos sin userId se identifican por nombre: se limpian todos por las dudas.
   for (const k of cache.keys()) if (k.startsWith('u:')) cache.delete(k);
@@ -39,8 +40,11 @@ function invalidarUsuario(id) {
 // el rol vigente, o null si el token no sirve.
 async function verificarToken(token) {
   let decoded;
-  try { decoded = jwt.verify(token, process.env.JWT_SECRET); }
-  catch { return null; }
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return null;
+  }
   const user = await usuarioVigente(decoded);
   if (!user) return null;
   // Token emitido antes del último cambio de contraseña → sesión cerrada.
@@ -49,7 +53,7 @@ async function verificarToken(token) {
 }
 
 // Payload de un token nuevo para un usuario (login y refresh).
-const payloadToken = (u) => ({ usuario: u.usuario, role: u.role, userId: u._id ?? u.userId, tv: u.token_version ?? u.tv ?? 0 });
+const payloadToken = u => ({ usuario: u.usuario, role: u.role, userId: u._id ?? u.userId, tv: u.token_version ?? u.tv ?? 0 });
 
 // Middleware global: protege todas las rutas montadas después.
 async function requireAuth(req, res, next) {

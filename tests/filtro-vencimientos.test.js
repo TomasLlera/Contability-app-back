@@ -23,8 +23,7 @@ async function bootstrap() {
   subrubroId = sid;
 }
 
-const cambiarRegla = (body) =>
-  request(app).put(`/api/subrubros/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
+const cambiarRegla = body => request(app).put(`/api/subrubros/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
 
 describe('Recalcular vencimientos al cambiar la regla del subrubro', () => {
   beforeEach(bootstrap);
@@ -33,8 +32,13 @@ describe('Recalcular vencimientos al cambiar la regla del subrubro', () => {
   it('una factura impaga con fecha null conserva su fecha_vencimiento', async () => {
     const id = await Counter.next('movimientos');
     await Movimiento.create({
-      _id: id, subrubro_id: subrubroId, tipo: 'factura', monto: 1000,
-      fecha: null, fecha_vencimiento: '2026-12-31', pagado: false,
+      _id: id,
+      subrubro_id: subrubroId,
+      tipo: 'factura',
+      monto: 1000,
+      fecha: null,
+      fecha_vencimiento: '2026-12-31',
+      pagado: false,
     });
 
     const res = await cambiarRegla({ dia_vencimiento: 20 });
@@ -47,8 +51,13 @@ describe('Recalcular vencimientos al cambiar la regla del subrubro', () => {
   it('una factura impaga con fecha vacía conserva su fecha_vencimiento', async () => {
     const id = await Counter.next('movimientos');
     await Movimiento.create({
-      _id: id, subrubro_id: subrubroId, tipo: 'factura', monto: 1000,
-      fecha: '', fecha_vencimiento: '2026-12-31', pagado: false,
+      _id: id,
+      subrubro_id: subrubroId,
+      tipo: 'factura',
+      monto: 1000,
+      fecha: '',
+      fecha_vencimiento: '2026-12-31',
+      pagado: false,
     });
 
     await cambiarRegla({ dia_vencimiento: 20 });
@@ -60,8 +69,13 @@ describe('Recalcular vencimientos al cambiar la regla del subrubro', () => {
   it('una factura impaga con fecha se recalcula con la regla nueva', async () => {
     const id = await Counter.next('movimientos');
     await Movimiento.create({
-      _id: id, subrubro_id: subrubroId, tipo: 'factura', monto: 1000,
-      fecha: '2026-03-01', fecha_vencimiento: '2026-03-11', pagado: false,
+      _id: id,
+      subrubro_id: subrubroId,
+      tipo: 'factura',
+      monto: 1000,
+      fecha: '2026-03-01',
+      fecha_vencimiento: '2026-03-11',
+      pagado: false,
     });
 
     await cambiarRegla({ dia_vencimiento: 20 });

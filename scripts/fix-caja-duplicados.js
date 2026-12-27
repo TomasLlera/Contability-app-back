@@ -17,13 +17,18 @@ const { CajaMovimiento } = require('../models');
 async function main() {
   const dry = process.argv.includes('--dry');
   const uri = process.env.MONGODB_URI;
-  if (!uri) { console.error('MONGODB_URI no definida'); process.exit(1); }
+  if (!uri) {
+    console.error('MONGODB_URI no definida');
+    process.exit(1);
+  }
 
   await mongoose.connect(uri);
   console.log(`Conectado a Mongo${dry ? ' (DRY RUN)' : ''}`);
 
   // 1) Deduplicar por movimiento_id (incluye confirmados).
-  const items = await CajaMovimiento.find({ movimiento_id: { $ne: null } }).sort({ _id: 1 }).lean();
+  const items = await CajaMovimiento.find({ movimiento_id: { $ne: null } })
+    .sort({ _id: 1 })
+    .lean();
   const porMov = new Map();
   for (const it of items) {
     if (!porMov.has(it.movimiento_id)) porMov.set(it.movimiento_id, []);
@@ -36,7 +41,9 @@ async function main() {
     // Preferimos conservar el confirmado (tiene pago real asociado); si no, el menor _id.
     const keep = group.find(g => g.confirmado === true) || group[0];
     const dupes = group.filter(g => g._id !== keep._id);
-    console.log(`  mov#${movId}: ${group.length} copias → conservar caja#${keep._id} (${keep.fecha}, confirmado=${keep.confirmado}), borrar ${dupes.map(d => `#${d._id}(${d.fecha})`).join(', ')}`);
+    console.log(
+      `  mov#${movId}: ${group.length} copias → conservar caja#${keep._id} (${keep.fecha}, confirmado=${keep.confirmado}), borrar ${dupes.map(d => `#${d._id}(${d.fecha})`).join(', ')}`
+    );
     aBorrar.push(...dupes.map(d => d._id));
   }
   console.log(`Duplicados a borrar: ${aBorrar.length}`);
@@ -64,4 +71,7 @@ async function main() {
   await mongoose.disconnect();
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

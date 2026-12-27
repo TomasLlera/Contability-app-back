@@ -14,4 +14,7 @@ const { Movimiento } = require('../models');
     console.log('Backfill modifiedCount:', res.modifiedCount ?? res.nModified);
   }
   await mongoose.disconnect();
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});

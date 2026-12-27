@@ -9,7 +9,7 @@ setupTestDb();
 
 let token, viewerToken, subrubroId;
 const auth = (req, t = token) => req.set('Authorization', `Bearer ${t}`);
-const dia = (n) => sumarDias(hoyLocal(), n);
+const dia = n => sumarDias(hoyLocal(), n);
 const inconsistencias = async (t = token) => auth(request(app).get('/api/audit/inconsistencias'), t);
 const cant = (body, key) => body.checks.find(c => c.key === key).cantidad;
 
@@ -19,15 +19,23 @@ beforeEach(async () => {
   await User.create({ _id: await Counter.next('users'), usuario: 'ver', password_hash: hash, role: 'viewer', activo: true });
   token = (await request(app).post('/api/auth/login').send({ usuario: 'admin', password: 'x12345' })).body.token;
   viewerToken = (await request(app).post('/api/auth/login').send({ usuario: 'ver', password: 'x12345' })).body.token;
-  const lid = await Counter.next('locales'); await Local.create({ _id: lid, nombre: 'L' });
-  const rubroId = await Counter.next('rubros'); await Rubro.create({ _id: rubroId, nombre: 'R', local_id: lid });
-  subrubroId = await Counter.next('subrubros'); await Subrubro.create({ _id: subrubroId, rubro_id: rubroId, nombre: 'Prov', monto_base: 0 });
+  const lid = await Counter.next('locales');
+  await Local.create({ _id: lid, nombre: 'L' });
+  const rubroId = await Counter.next('rubros');
+  await Rubro.create({ _id: rubroId, nombre: 'R', local_id: lid });
+  subrubroId = await Counter.next('subrubros');
+  await Subrubro.create({ _id: subrubroId, rubro_id: rubroId, nombre: 'Prov', monto_base: 0 });
   await CajaConfig.create({ _id: 'main', rubros_sync: [rubroId], dias_anticipacion_caja: 0 });
 });
 
 async function pagoConfirmado() {
-  const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-    .send({ tipo: 'factura', monto: 1000, fecha: dia(-10), fecha_vencimiento: dia(-2), metodo_pago: 'efectivo' });
+  const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+    tipo: 'factura',
+    monto: 1000,
+    fecha: dia(-10),
+    fecha_vencimiento: dia(-2),
+    metodo_pago: 'efectivo',
+  });
   await auth(request(app).post('/api/caja/auto-sync').query({ fecha: hoyLocal() }));
   const item = await CajaMovimiento.findOne({ movimiento_id: f.body.id }).lean();
   const r = await auth(request(app).post(`/api/caja/${item._id}/confirmar`)).send({});
@@ -59,8 +67,12 @@ describe('GET /api/audit/inconsistencias', () => {
   });
 
   it('avisa de una factura vencida con saldo que no está en la Caja', async () => {
-    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-      .send({ tipo: 'factura', monto: 500, fecha: dia(-10), fecha_vencimiento: dia(-2) });
+    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+      tipo: 'factura',
+      monto: 500,
+      fecha: dia(-10),
+      fecha_vencimiento: dia(-2),
+    });
     const r = await inconsistencias();
     expect(r.body.checks.find(c => c.key === 'factura_sin_pendiente').items.map(i => i.factura_id)).toContain(f.body.id);
   });

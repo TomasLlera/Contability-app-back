@@ -11,7 +11,7 @@ let adminToken, rubroId, deudaSubId, provSubId;
 const { hoyLocal, sumarDias } = require('../utils/tz');
 // Hoy en Argentina (como el backend): con UTC, después de las 21 era mañana.
 const hoy = () => hoyLocal();
-const addDias = (n) => sumarDias(hoyLocal(), n);
+const addDias = n => sumarDias(hoyLocal(), n);
 
 async function bootstrap() {
   const ah = await bcrypt.hash('admin123', 4);
@@ -31,39 +31,33 @@ async function bootstrap() {
   await Subrubro.create({ _id: provSubId, rubro_id: rubroId, nombre: 'Proveedor X', monto_base: 0 });
 }
 
-const auth = (req) => req.set('Authorization', `Bearer ${adminToken}`);
+const auth = req => req.set('Authorization', `Bearer ${adminToken}`);
 
 describe('subrubro tipo DEUDA', () => {
   beforeEach(bootstrap);
 
   it('se crea vía API con tipo_subrubro=deuda y se puede editar', async () => {
-    const res = await auth(request(app).post(`/api/subrubros/${rubroId}`))
-      .send({ nombre: 'Otra deuda', tipo_subrubro: 'deuda' });
+    const res = await auth(request(app).post(`/api/subrubros/${rubroId}`)).send({ nombre: 'Otra deuda', tipo_subrubro: 'deuda' });
     expect(res.status).toBe(200);
     expect(res.body.tipo_subrubro).toBe('deuda');
 
-    const upd = await auth(request(app).put(`/api/subrubros/${res.body.id}`))
-      .send({ tipo_subrubro: 'factura' });
+    const upd = await auth(request(app).put(`/api/subrubros/${res.body.id}`)).send({ tipo_subrubro: 'factura' });
     expect(upd.status).toBe(200);
     const fresh = await Subrubro.findById(res.body.id).lean();
     expect(fresh.tipo_subrubro).toBe('factura');
   });
 
   it('rechaza un tipo_subrubro inválido', async () => {
-    const res = await auth(request(app).post(`/api/subrubros/${rubroId}`))
-      .send({ nombre: 'Mala', tipo_subrubro: 'prestamo' });
+    const res = await auth(request(app).post(`/api/subrubros/${rubroId}`)).send({ nombre: 'Mala', tipo_subrubro: 'prestamo' });
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
 
   it('deuda + abono: el saldo pendiente refleja lo adeudado y el abono lo reduce', async () => {
     // Dos deudas: 10.000 + 5.000
-    await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 10000, fecha: '2026-07-10', tipo: 'factura' });
-    await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 5000, fecha: '2026-07-12', tipo: 'factura' });
+    await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({ monto: 10000, fecha: '2026-07-10', tipo: 'factura' });
+    await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({ monto: 5000, fecha: '2026-07-12', tipo: 'factura' });
     // Abono parcial de 3.000
-    await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ pago: 3000, fecha: '2026-07-15', tipo: 'pago', metodo_pago: 'efectivo' });
+    await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({ pago: 3000, fecha: '2026-07-15', tipo: 'pago', metodo_pago: 'efectivo' });
 
     const res = await auth(request(app).get(`/api/movimientos/${deudaSubId}`));
     expect(res.status).toBe(200);
@@ -74,10 +68,13 @@ describe('subrubro tipo DEUDA', () => {
   });
 
   it('el abono se espeja en la Caja como INGRESO (no gasto)', async () => {
-    await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 10000, fecha: '2026-07-10', tipo: 'factura' });
-    const abono = await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ pago: 3000, fecha: '2026-07-15', tipo: 'pago', metodo_pago: 'transferencia' });
+    await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({ monto: 10000, fecha: '2026-07-10', tipo: 'factura' });
+    const abono = await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({
+      pago: 3000,
+      fecha: '2026-07-15',
+      tipo: 'pago',
+      metodo_pago: 'transferencia',
+    });
 
     const espejo = await CajaMovimiento.findOne({ pago_mov_id: abono.body.id, origen: 'subrubro' }).lean();
     expect(espejo).toBeTruthy();
@@ -92,10 +89,8 @@ describe('subrubro tipo DEUDA', () => {
   });
 
   it('un pago de proveedor clásico sigue espejándose como gasto', async () => {
-    await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ monto: 500, fecha: '2026-07-10', tipo: 'factura' });
-    const pago = await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ pago: 500, fecha: '2026-07-15', tipo: 'pago', metodo_pago: 'efectivo' });
+    await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({ monto: 500, fecha: '2026-07-10', tipo: 'factura' });
+    const pago = await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({ pago: 500, fecha: '2026-07-15', tipo: 'pago', metodo_pago: 'efectivo' });
 
     const espejo = await CajaMovimiento.findOne({ pago_mov_id: pago.body.id, origen: 'subrubro' }).lean();
     expect(espejo.tipo).toBe('gasto');
@@ -103,18 +98,20 @@ describe('subrubro tipo DEUDA', () => {
   });
 
   it('una deuda nunca se guarda como remito (no genera gasto en Caja)', async () => {
-    const res = await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 1000, fecha: '2026-07-10', tipo: 'factura', documento: 'remito' });
+    const res = await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({
+      monto: 1000,
+      fecha: '2026-07-10',
+      tipo: 'factura',
+      documento: 'remito',
+    });
     expect(res.body.documento).toBe('factura');
     const items = await CajaMovimiento.find({ movimiento_id: res.body.id }).lean();
     expect(items).toHaveLength(0);
   });
 
   it('vencimientos: las deudas salen con tipo=deuda y NO en el listado de facturas a pagar', async () => {
-    await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 8000, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(3) });
-    await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ monto: 700, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(3) });
+    await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({ monto: 8000, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(3) });
+    await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({ monto: 700, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(3) });
 
     const pagar = await auth(request(app).get('/api/movimientos/vencimientos/proximos?dias=30'));
     expect(pagar.body).toHaveLength(1);
@@ -127,13 +124,18 @@ describe('subrubro tipo DEUDA', () => {
   });
 
   it('auto-sync de Caja: deuda por vencer → INGRESO pendiente; factura → gasto', async () => {
-    await CajaConfig.findByIdAndUpdate('main',
+    await CajaConfig.findByIdAndUpdate(
+      'main',
       { $set: { rubros_sync: [rubroId], dias_anticipacion_caja: 5, empleados: [], proveedores: [] } },
-      { upsert: true });
-    const deuda = await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 8000, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(2) });
-    await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ monto: 700, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(2) });
+      { upsert: true }
+    );
+    const deuda = await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({
+      monto: 8000,
+      fecha: hoy(),
+      tipo: 'factura',
+      fecha_vencimiento: addDias(2),
+    });
+    await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({ monto: 700, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(2) });
 
     const sync = await auth(request(app).post(`/api/caja/auto-sync?fecha=${hoy()}`));
     expect(sync.status).toBe(200);
@@ -152,11 +154,17 @@ describe('subrubro tipo DEUDA', () => {
   });
 
   it('confirmar el cobro crea el abono vinculado y salda la deuda', async () => {
-    await CajaConfig.findByIdAndUpdate('main',
+    await CajaConfig.findByIdAndUpdate(
+      'main',
       { $set: { rubros_sync: [rubroId], dias_anticipacion_caja: 5, empleados: [], proveedores: [] } },
-      { upsert: true });
-    const deuda = await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 8000, fecha: hoy(), tipo: 'factura', fecha_vencimiento: addDias(2) });
+      { upsert: true }
+    );
+    const deuda = await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({
+      monto: 8000,
+      fecha: hoy(),
+      tipo: 'factura',
+      fecha_vencimiento: addDias(2),
+    });
     await auth(request(app).post(`/api/caja/auto-sync?fecha=${hoy()}`));
     const item = await CajaMovimiento.findOne({ movimiento_id: deuda.body.id }).lean();
 
@@ -174,12 +182,9 @@ describe('subrubro tipo DEUDA', () => {
   });
 
   it('dashboard: deudas-cobrar resume el total y getDeudaTotal las excluye', async () => {
-    await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ monto: 10000, fecha: '2026-07-10', tipo: 'factura', fecha_vencimiento: addDias(4) });
-    await auth(request(app).post(`/api/movimientos/${deudaSubId}`))
-      .send({ pago: 3000, fecha: '2026-07-15', tipo: 'pago' });
-    await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ monto: 500, fecha: '2026-07-10', tipo: 'factura' });
+    await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({ monto: 10000, fecha: '2026-07-10', tipo: 'factura', fecha_vencimiento: addDias(4) });
+    await auth(request(app).post(`/api/movimientos/${deudaSubId}`)).send({ pago: 3000, fecha: '2026-07-15', tipo: 'pago' });
+    await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({ monto: 500, fecha: '2026-07-10', tipo: 'factura' });
 
     const dc = await auth(request(app).get('/api/dashboard/deudas-cobrar'));
     expect(dc.status).toBe(200);
@@ -193,10 +198,8 @@ describe('subrubro tipo DEUDA', () => {
   });
 
   it('convertir subrubro a DEUDA re-espeja sus pagos como ingresos', async () => {
-    await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ monto: 500, fecha: '2026-07-10', tipo: 'factura' });
-    const pago = await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ pago: 200, fecha: '2026-07-15', tipo: 'pago', metodo_pago: 'efectivo' });
+    await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({ monto: 500, fecha: '2026-07-10', tipo: 'factura' });
+    const pago = await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({ pago: 200, fecha: '2026-07-15', tipo: 'pago', metodo_pago: 'efectivo' });
 
     let espejo = await CajaMovimiento.findOne({ pago_mov_id: pago.body.id }).lean();
     expect(espejo.tipo).toBe('gasto');
@@ -209,8 +212,12 @@ describe('subrubro tipo DEUDA', () => {
 
   it('convertir a DEUDA limpia los gastos remito sin confirmar y normaliza el documento', async () => {
     // Remito en subrubro proveedor → gasto pendiente en Caja
-    const remito = await auth(request(app).post(`/api/movimientos/${provSubId}`))
-      .send({ monto: 4365, fecha: '2026-07-10', tipo: 'factura', documento: 'remito' });
+    const remito = await auth(request(app).post(`/api/movimientos/${provSubId}`)).send({
+      monto: 4365,
+      fecha: '2026-07-10',
+      tipo: 'factura',
+      documento: 'remito',
+    });
     let gasto = await CajaMovimiento.findOne({ movimiento_id: remito.body.id }).lean();
     expect(gasto).toBeTruthy();
     expect(gasto.tipo).toBe('gasto');

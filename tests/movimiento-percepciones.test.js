@@ -23,11 +23,10 @@ async function bootstrap() {
   subrubroId = sid;
 }
 
-const crearMov = (body) => request(app).post(`/api/movimientos/${subrubroId}`)
-  .set('Authorization', `Bearer ${adminToken}`).send(body);
+const crearMov = body => request(app).post(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
 
 const resumen = () => request(app).get('/api/iva/resumen').set('Authorization', `Bearer ${adminToken}`);
-const mesResumen = async (mes) => (await resumen()).body.meses.find(m => m.mes === mes);
+const mesResumen = async mes => (await resumen()).body.meses.find(m => m.mes === mes);
 
 describe('Movimientos — Percepción IVA / Ingresos Brutos → resumen IVA', () => {
   beforeEach(bootstrap);
@@ -35,7 +34,7 @@ describe('Movimientos — Percepción IVA / Ingresos Brutos → resumen IVA', ()
   it('guarda las percepciones en el movimiento sin tocar el monto', async () => {
     const res = await crearMov({ monto: 100000, fecha: '2026-05-10', tipo: 'factura', percepcion_iva: 500, ingresos_brutos: 300 });
     expect(res.status).toBe(200);
-    expect(res.body.monto).toBe(100000);          // el monto no cambia
+    expect(res.body.monto).toBe(100000); // el monto no cambia
     expect(res.body.percepcion_iva).toBe(500);
     expect(res.body.ingresos_brutos).toBe(300);
   });
@@ -58,8 +57,8 @@ describe('Movimientos — Percepción IVA / Ingresos Brutos → resumen IVA', ()
     await crearMov({ pago: 40000, fecha: '2026-05-15', tipo: 'nota_credito', percepcion_iva: 200, ingresos_brutos: 100 });
 
     const mayo = await mesResumen('2026-05');
-    expect(mayo.compras.percepcion_iva).toBe(300);   // 500 - 200
-    expect(mayo.compras.ingresos_brutos).toBe(200);  // 300 - 100
+    expect(mayo.compras.percepcion_iva).toBe(300); // 500 - 200
+    expect(mayo.compras.ingresos_brutos).toBe(200); // 300 - 100
   });
 
   it('borrar el movimiento revierte el acumulado', async () => {
@@ -79,7 +78,8 @@ describe('Movimientos — Percepción IVA / Ingresos Brutos → resumen IVA', ()
   it('editar el movimiento actualiza el acumulado', async () => {
     const f = await crearMov({ monto: 100000, fecha: '2026-05-10', tipo: 'factura', percepcion_iva: 500, ingresos_brutos: 300 });
 
-    await request(app).put(`/api/movimientos/${f.body.id}`)
+    await request(app)
+      .put(`/api/movimientos/${f.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ monto: 100000, fecha: '2026-05-10', tipo: 'factura', percepcion_iva: 900, ingresos_brutos: 100 });
 

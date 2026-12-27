@@ -10,4 +10,7 @@ const { Campo } = require('../models');
     console.log(`  #${c._id} rubro=${c.rubro_id} nombre="${c.nombre}" tipo=${c.tipo}`);
   }
   await mongoose.disconnect();
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});

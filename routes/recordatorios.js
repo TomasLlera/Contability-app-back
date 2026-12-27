@@ -13,8 +13,8 @@ const withIds = docs => docs.map(withId);
 // Ventana en la que se reparten los recordatorios de tipo 'n_veces'. Son avisos
 // operativos (hacer pedidos, controlar caja): fuera del horario del local no hay
 // nadie para atenderlos.
-const LABORAL_DESDE = 8 * 60;   // 08:00
-const LABORAL_HASTA = 15 * 60;  // 15:00
+const LABORAL_DESDE = 8 * 60; // 08:00
+const LABORAL_HASTA = 15 * 60; // 15:00
 
 // Cuánto espera un "Recordar más tarde" en un recordatorio 'una_vez'. Sin este piso,
 // postergarlo equivaldría a silenciarlo, que es lo contrario de lo que pidió el
@@ -34,8 +34,7 @@ function hhmmAMinutos(s) {
   return h * 60 + min;
 }
 
-const minutosAHhmm = (n) =>
-  `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+const minutosAHhmm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 
 // Horarios (en minutos) en los que corresponde reaparecer, para las frecuencias que
 // se expresan como momentos del día. Las otras dos ('una_vez', 'cada_x_horas') no
@@ -126,16 +125,15 @@ function proximaVuelta(rec, ahoraMin) {
  *                una vez al iniciar sesión"). 'intervalo' = tick del heartbeat.
  */
 function tocaMostrar(rec, evento, { motivo, ahora, ahoraMin }) {
-  if (!evento) return true;                          // primera aparición del día
-  if (evento.accion === 'completado') return false;  // silenciado hasta mañana
+  if (!evento) return true; // primera aparición del día
+  if (evento.accion === 'completado') return false; // silenciado hasta mañana
   if (motivo === 'login') return true;
 
   const ahoraMs = ahora.getTime();
   const ultimaMs = Date.parse(evento.mostrado_at) || 0;
 
   if (rec.frecuencia_tipo === 'una_vez') {
-    return evento.accion === 'postergado'
-      && ahoraMs - (Date.parse(evento.accion_at) || ultimaMs) >= POSTERGAR_MS;
+    return evento.accion === 'postergado' && ahoraMs - (Date.parse(evento.accion_at) || ultimaMs) >= POSTERGAR_MS;
   }
 
   if (rec.frecuencia_tipo === 'cada_x_horas') {
@@ -158,7 +156,10 @@ async function sanitizar(body = {}, { esAlta, user }) {
     if (titulo.length > 120) throw Object.assign(new Error('El título no puede superar los 120 caracteres'), { statusCode: 400 });
     out.titulo = titulo;
   }
-  if (body.mensaje !== undefined) out.mensaje = String(body.mensaje || '').trim().slice(0, 2000);
+  if (body.mensaje !== undefined)
+    out.mensaje = String(body.mensaje || '')
+      .trim()
+      .slice(0, 2000);
 
   if (body.tipo_programacion !== undefined || esAlta) {
     const tipo = body.tipo_programacion || 'hoy';
@@ -216,7 +217,10 @@ async function sanitizar(body = {}, { esAlta, user }) {
     if (out.rubro_id !== null && !Number.isInteger(out.rubro_id)) {
       throw Object.assign(new Error('rubro_id inválido'), { statusCode: 400 });
     }
-    if (out.rubro_id === null) { out.subrubros_ids = []; out.subrubros_prioritarios_ids = []; }
+    if (out.rubro_id === null) {
+      out.subrubros_ids = [];
+      out.subrubros_prioritarios_ids = [];
+    }
   }
   if (body.subrubros_ids !== undefined) {
     out.subrubros_ids = [...new Set((body.subrubros_ids || []).map(Number).filter(Number.isInteger))];
@@ -227,9 +231,7 @@ async function sanitizar(body = {}, { esAlta, user }) {
     // apuntando a un chip que ya no existe.
     const previos = (body.subrubros_prioritarios_ids ?? []).map(Number).filter(Number.isInteger);
     const universo = out.subrubros_ids ?? null;
-    out.subrubros_prioritarios_ids = [...new Set(
-      universo ? previos.filter(id => universo.includes(id)) : previos
-    )];
+    out.subrubros_prioritarios_ids = [...new Set(universo ? previos.filter(id => universo.includes(id)) : previos)];
   }
 
   if (body.activo !== undefined) out.activo = Boolean(body.activo);
@@ -286,7 +288,7 @@ async function hidratarVinculos(recs) {
     const prioritarios = new Set(r.subrubros_prioritarios_ids || []);
     return {
       ...r,
-      rubro: r.rubro_id != null ? rubroMap.get(r.rubro_id) ?? null : null,
+      rubro: r.rubro_id != null ? (rubroMap.get(r.rubro_id) ?? null) : null,
       // Un subrubro borrado desaparece de la lista en vez de romper el popup. Los
       // prioritarios van primero, ya resueltos acá: el front no tiene que reordenar.
       subrubros: (r.subrubros_ids || [])
@@ -317,34 +319,39 @@ function conEstadoDelDia(recs, eventoDe, ahoraMin) {
 //
 // Un admin ve TODOS, incluidos los dirigidos a otro usuario: es quien los crea y los
 // tiene que poder editar después. Un viewer ve solo los que le aplican.
-router.get('/', asyncHandler(async (req, res) => {
-  const hoy = hoyLocal();
-  await archivarVencidos(hoy);
-  const ahoraMin = minutosDelDiaLocal();
+router.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const hoy = hoyLocal();
+    await archivarVencidos(hoy);
+    const ahoraMin = minutosDelDiaLocal();
 
-  const esAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
-  const filtro = esAdmin
-    ? {}
-    : { $or: [{ alcance: 'global' }, { alcance: 'personal', usuario_id: req.user?.userId ?? -1 }] };
+    const esAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
+    const filtro = esAdmin ? {} : { $or: [{ alcance: 'global' }, { alcance: 'personal', usuario_id: req.user?.userId ?? -1 }] };
 
-  const docs = await Recordatorio.find(filtro).sort({ activo: -1, archivado: 1, _id: -1 }).lean();
-  const hidratados = await hidratarVinculos(docs);
+    const docs = await Recordatorio.find(filtro).sort({ activo: -1, archivado: 1, _id: -1 }).lean();
+    const hidratados = await hidratarVinculos(docs);
 
-  // Nombre del destinatario, para que la lista diga "Solo cajero" y no "Solo #4".
-  const destIds = [...new Set(docs.map(r => r.usuario_id).filter(id => id != null))];
-  const usuarios = destIds.length ? await User.find({ _id: { $in: destIds } }, { usuario: 1 }).lean() : [];
-  const nombreDe = new Map(usuarios.map(u => [u._id, u.usuario]));
+    // Nombre del destinatario, para que la lista diga "Solo cajero" y no "Solo #4".
+    const destIds = [...new Set(docs.map(r => r.usuario_id).filter(id => id != null))];
+    const usuarios = destIds.length ? await User.find({ _id: { $in: destIds } }, { usuario: 1 }).lean() : [];
+    const nombreDe = new Map(usuarios.map(u => [u._id, u.usuario]));
 
-  res.json(withIds(hidratados.map(r => {
-    const { fecha, hora } = proximaAparicion(r, hoy, ahoraMin);
-    return {
-      ...r,
-      proxima_fecha: fecha,
-      proxima_hora: hora,
-      usuario_nombre: r.usuario_id != null ? nombreDe.get(r.usuario_id) ?? null : null,
-    };
-  })));
-}));
+    res.json(
+      withIds(
+        hidratados.map(r => {
+          const { fecha, hora } = proximaAparicion(r, hoy, ahoraMin);
+          return {
+            ...r,
+            proxima_fecha: fecha,
+            proxima_hora: hora,
+            usuario_nombre: r.usuario_id != null ? (nombreDe.get(r.usuario_id) ?? null) : null,
+          };
+        })
+      )
+    );
+  })
+);
 
 // GET /api/recordatorios/pendientes?motivo=login|intervalo
 //
@@ -352,57 +359,58 @@ router.get('/', asyncHandler(async (req, res) => {
 // registra la aparición en `RecordatorioEvento`. La escritura en un GET es
 // deliberada: el tracking vive en la base (no en el navegador) y "mostrado" solo se
 // puede saber en el momento de servirlo.
-router.get('/pendientes', asyncHandler(async (req, res) => {
-  const usuarioId = req.user?.userId;
-  if (usuarioId == null) return res.json([]);
+router.get(
+  '/pendientes',
+  asyncHandler(async (req, res) => {
+    const usuarioId = req.user?.userId;
+    if (usuarioId == null) return res.json([]);
 
-  const ahora = new Date();
-  const hoy = hoyLocal(ahora);
-  await archivarVencidos(hoy);
+    const ahora = new Date();
+    const hoy = hoyLocal(ahora);
+    await archivarVencidos(hoy);
 
-  const dow = diaSemanaLocal(ahora);
-  const ahoraMin = minutosDelDiaLocal(ahora);
-  const motivo = req.query.motivo === 'login' ? 'login' : 'intervalo';
+    const dow = diaSemanaLocal(ahora);
+    const ahoraMin = minutosDelDiaLocal(ahora);
+    const motivo = req.query.motivo === 'login' ? 'login' : 'intervalo';
 
-  const candidatos = await Recordatorio.find({
-    activo: true,
-    archivado: false,
-    $or: [{ alcance: 'global' }, { alcance: 'personal', usuario_id: usuarioId }],
-  }).lean();
+    const candidatos = await Recordatorio.find({
+      activo: true,
+      archivado: false,
+      $or: [{ alcance: 'global' }, { alcance: 'personal', usuario_id: usuarioId }],
+    }).lean();
 
-  const delDia = candidatos.filter(r =>
-    r.tipo_programacion === 'semanal'
-      ? (r.dias_semana || []).includes(dow)
-      : r.fecha_especifica === hoy
-  );
-  if (!delDia.length) return res.json([]);
+    const delDia = candidatos.filter(r => (r.tipo_programacion === 'semanal' ? (r.dias_semana || []).includes(dow) : r.fecha_especifica === hoy));
+    if (!delDia.length) return res.json([]);
 
-  const eventos = await RecordatorioEvento.find({
-    recordatorio_id: { $in: delDia.map(r => r._id) },
-    usuario_id: usuarioId,
-    fecha: hoy,
-  }).lean();
-  const eventoDe = new Map(eventos.map(e => [e.recordatorio_id, e]));
+    const eventos = await RecordatorioEvento.find({
+      recordatorio_id: { $in: delDia.map(r => r._id) },
+      usuario_id: usuarioId,
+      fecha: hoy,
+    }).lean();
+    const eventoDe = new Map(eventos.map(e => [e.recordatorio_id, e]));
 
-  const aMostrar = delDia.filter(r => tocaMostrar(r, eventoDe.get(r._id), { motivo, ahora, ahoraMin }));
-  if (!aMostrar.length) return res.json([]);
+    const aMostrar = delDia.filter(r => tocaMostrar(r, eventoDe.get(r._id), { motivo, ahora, ahoraMin }));
+    if (!aMostrar.length) return res.json([]);
 
-  const iso = ahora.toISOString();
-  await Promise.all(aMostrar.map(r =>
-    RecordatorioEvento.updateOne(
-      { recordatorio_id: r._id, usuario_id: usuarioId, fecha: hoy },
-      {
-        $inc: { apariciones: 1 },
-        $set: { mostrado_at: iso },
-        $setOnInsert: { primera_aparicion_at: iso, accion: 'pendiente', accion_at: null },
-      },
-      { upsert: true }
-    )
-  ));
+    const iso = ahora.toISOString();
+    await Promise.all(
+      aMostrar.map(r =>
+        RecordatorioEvento.updateOne(
+          { recordatorio_id: r._id, usuario_id: usuarioId, fecha: hoy },
+          {
+            $inc: { apariciones: 1 },
+            $set: { mostrado_at: iso },
+            $setOnInsert: { primera_aparicion_at: iso, accion: 'pendiente', accion_at: null },
+          },
+          { upsert: true }
+        )
+      )
+    );
 
-  const hidratados = await hidratarVinculos(aMostrar);
-  res.json(withIds(conEstadoDelDia(hidratados, eventoDe, ahoraMin)));
-}));
+    const hidratados = await hidratarVinculos(aMostrar);
+    res.json(withIds(conEstadoDelDia(hidratados, eventoDe, ahoraMin)));
+  })
+);
 
 // GET /api/recordatorios/hoy
 //
@@ -413,106 +421,119 @@ router.get('/pendientes', asyncHandler(async (req, res) => {
 //
 // A diferencia de /pendientes, NO escribe nada: mirarlo a mano no cuenta como
 // aparición, así que no corre ni adelanta el próximo aviso automático.
-router.get('/hoy', asyncHandler(async (req, res) => {
-  const usuarioId = req.user?.userId;
-  if (usuarioId == null) return res.json([]);
+router.get(
+  '/hoy',
+  asyncHandler(async (req, res) => {
+    const usuarioId = req.user?.userId;
+    if (usuarioId == null) return res.json([]);
 
-  const ahora = new Date();
-  const hoy = hoyLocal(ahora);
-  await archivarVencidos(hoy);
-  const dow = diaSemanaLocal(ahora);
+    const ahora = new Date();
+    const hoy = hoyLocal(ahora);
+    await archivarVencidos(hoy);
+    const dow = diaSemanaLocal(ahora);
 
-  const candidatos = await Recordatorio.find({
-    activo: true,
-    archivado: false,
-    $or: [{ alcance: 'global' }, { alcance: 'personal', usuario_id: usuarioId }],
-  }).lean();
+    const candidatos = await Recordatorio.find({
+      activo: true,
+      archivado: false,
+      $or: [{ alcance: 'global' }, { alcance: 'personal', usuario_id: usuarioId }],
+    }).lean();
 
-  const delDia = candidatos.filter(r =>
-    r.tipo_programacion === 'semanal'
-      ? (r.dias_semana || []).includes(dow)
-      : r.fecha_especifica === hoy
-  );
-  if (!delDia.length) return res.json([]);
+    const delDia = candidatos.filter(r => (r.tipo_programacion === 'semanal' ? (r.dias_semana || []).includes(dow) : r.fecha_especifica === hoy));
+    if (!delDia.length) return res.json([]);
 
-  const eventos = await RecordatorioEvento.find({
-    recordatorio_id: { $in: delDia.map(r => r._id) },
-    usuario_id: usuarioId,
-    fecha: hoy,
-  }).lean();
-  const eventoDe = new Map(eventos.map(e => [e.recordatorio_id, e]));
+    const eventos = await RecordatorioEvento.find({
+      recordatorio_id: { $in: delDia.map(r => r._id) },
+      usuario_id: usuarioId,
+      fecha: hoy,
+    }).lean();
+    const eventoDe = new Map(eventos.map(e => [e.recordatorio_id, e]));
 
-  const vivos = delDia.filter(r => eventoDe.get(r._id)?.accion !== 'completado');
-  const hidratados = await hidratarVinculos(vivos);
-  res.json(withIds(conEstadoDelDia(hidratados, eventoDe, minutosDelDiaLocal(ahora))));
-}));
+    const vivos = delDia.filter(r => eventoDe.get(r._id)?.accion !== 'completado');
+    const hidratados = await hidratarVinculos(vivos);
+    res.json(withIds(conEstadoDelDia(hidratados, eventoDe, minutosDelDiaLocal(ahora))));
+  })
+);
 
 // GET /api/recordatorios/historial?dias=30 — qué se completó y qué se ignoró.
-router.get('/historial', requireAdmin, asyncHandler(async (req, res) => {
-  const dias = Math.max(1, Math.min(180, Number(req.query.dias) || 30));
-  const hoy = hoyLocal();
-  const desde = restarDias(hoy, dias);
+router.get(
+  '/historial',
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const dias = Math.max(1, Math.min(180, Number(req.query.dias) || 30));
+    const hoy = hoyLocal();
+    const desde = restarDias(hoy, dias);
 
-  const eventos = await RecordatorioEvento.find({ fecha: { $gte: desde } })
-    .sort({ fecha: -1 })
-    .limit(500)
-    .lean();
-  if (!eventos.length) return res.json([]);
+    const eventos = await RecordatorioEvento.find({ fecha: { $gte: desde } })
+      .sort({ fecha: -1 })
+      .limit(500)
+      .lean();
+    if (!eventos.length) return res.json([]);
 
-  const recs = await Recordatorio.find({ _id: { $in: [...new Set(eventos.map(e => e.recordatorio_id))] } },
-    { titulo: 1 }).lean();
-  const tituloDe = new Map(recs.map(r => [r._id, r.titulo]));
+    const recs = await Recordatorio.find({ _id: { $in: [...new Set(eventos.map(e => e.recordatorio_id))] } }, { titulo: 1 }).lean();
+    const tituloDe = new Map(recs.map(r => [r._id, r.titulo]));
 
-  res.json(eventos.map(e => ({
-    id: String(e._id),
-    recordatorio_id: e.recordatorio_id,
-    titulo: tituloDe.get(e.recordatorio_id) || `#${e.recordatorio_id}`,
-    usuario_id: e.usuario_id,
-    fecha: e.fecha,
-    apariciones: e.apariciones,
-    mostrado_at: e.mostrado_at,
-    // Un día YA PASADO que quedó sin completar es un ignorado. El día en curso todavía
-    // puede resolverse, así que se informa tal cual está.
-    estado: e.accion === 'completado'
-      ? 'completado'
-      : e.fecha < hoy ? 'ignorado' : e.accion,
-  })));
-}));
+    res.json(
+      eventos.map(e => ({
+        id: String(e._id),
+        recordatorio_id: e.recordatorio_id,
+        titulo: tituloDe.get(e.recordatorio_id) || `#${e.recordatorio_id}`,
+        usuario_id: e.usuario_id,
+        fecha: e.fecha,
+        apariciones: e.apariciones,
+        mostrado_at: e.mostrado_at,
+        // Un día YA PASADO que quedó sin completar es un ignorado. El día en curso todavía
+        // puede resolverse, así que se informa tal cual está.
+        estado: e.accion === 'completado' ? 'completado' : e.fecha < hoy ? 'ignorado' : e.accion,
+      }))
+    );
+  })
+);
 
 // POST /api/recordatorios — alta (admin).
-router.post('/', requireAdmin, audit('recordatorio'), asyncHandler(async (req, res) => {
-  const data = await sanitizar(req.body, { esAlta: true, user: req.user });
-  const id = await Counter.next('recordatorios');
-  const doc = await Recordatorio.create({
-    _id: id,
-    ...data,
-    creado_por: req.user?.usuario || '',
-    created_at: nowTs(),
-    updated_at: nowTs(),
-  });
-  res.json(withId(doc.toObject()));
-}));
+router.post(
+  '/',
+  requireAdmin,
+  audit('recordatorio'),
+  asyncHandler(async (req, res) => {
+    const data = await sanitizar(req.body, { esAlta: true, user: req.user });
+    const id = await Counter.next('recordatorios');
+    const doc = await Recordatorio.create({
+      _id: id,
+      ...data,
+      creado_por: req.user?.usuario || '',
+      created_at: nowTs(),
+      updated_at: nowTs(),
+    });
+    res.json(withId(doc.toObject()));
+  })
+);
 
 // PUT /api/recordatorios/:id — edición (admin). Incluye pausar/activar.
-router.put('/:id', requireAdmin, audit('recordatorio'), asyncHandler(async (req, res) => {
-  const data = await sanitizar(req.body, { esAlta: false, user: req.user });
-  const doc = await Recordatorio.findByIdAndUpdate(
-    Number(req.params.id),
-    { $set: { ...data, updated_at: nowTs() } },
-    { new: true }
-  ).lean();
-  if (!doc) return res.status(404).json({ error: 'Recordatorio no encontrado' });
-  res.json(withId(doc));
-}));
+router.put(
+  '/:id',
+  requireAdmin,
+  audit('recordatorio'),
+  asyncHandler(async (req, res) => {
+    const data = await sanitizar(req.body, { esAlta: false, user: req.user });
+    const doc = await Recordatorio.findByIdAndUpdate(Number(req.params.id), { $set: { ...data, updated_at: nowTs() } }, { new: true }).lean();
+    if (!doc) return res.status(404).json({ error: 'Recordatorio no encontrado' });
+    res.json(withId(doc));
+  })
+);
 
 // DELETE /api/recordatorios/:id — borra el recordatorio y su historial (admin).
-router.delete('/:id', requireAdmin, audit('recordatorio'), asyncHandler(async (req, res) => {
-  const id = Number(req.params.id);
-  const doc = await Recordatorio.findByIdAndDelete(id).lean();
-  if (!doc) return res.status(404).json({ error: 'Recordatorio no encontrado' });
-  await RecordatorioEvento.deleteMany({ recordatorio_id: id });
-  res.json({ ok: true });
-}));
+router.delete(
+  '/:id',
+  requireAdmin,
+  audit('recordatorio'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const doc = await Recordatorio.findByIdAndDelete(id).lean();
+    if (!doc) return res.status(404).json({ error: 'Recordatorio no encontrado' });
+    await RecordatorioEvento.deleteMany({ recordatorio_id: id });
+    res.json({ ok: true });
+  })
+);
 
 // Marca la acción del usuario sobre el recordatorio para el día de HOY. Upsert: cubre
 // el caso de completar algo que se está viendo desde otra pestaña.
@@ -544,42 +565,51 @@ async function registrarAccion(req, res, accion) {
 // Tilda (o destilda) un subrubro del checklist para el día de hoy. El estado es por
 // usuario y por día: mañana el recordatorio arranca limpio sin que nadie tenga que
 // borrar nada. Devuelve la lista completa para que el front no tenga que adivinarla.
-router.post('/:id/item', asyncHandler(async (req, res) => {
-  const usuarioId = req.user?.userId;
-  if (usuarioId == null) return res.status(401).json({ error: 'No autorizado' });
+router.post(
+  '/:id/item',
+  asyncHandler(async (req, res) => {
+    const usuarioId = req.user?.userId;
+    if (usuarioId == null) return res.status(401).json({ error: 'No autorizado' });
 
-  const id = Number(req.params.id);
-  const subrubroId = Number(req.body?.subrubro_id);
-  if (!Number.isInteger(subrubroId)) return res.status(400).json({ error: 'subrubro_id inválido' });
+    const id = Number(req.params.id);
+    const subrubroId = Number(req.body?.subrubro_id);
+    if (!Number.isInteger(subrubroId)) return res.status(400).json({ error: 'subrubro_id inválido' });
 
-  const rec = await Recordatorio.findById(id).lean();
-  if (!rec) return res.status(404).json({ error: 'Recordatorio no encontrado' });
-  if (!(rec.subrubros_ids || []).includes(subrubroId)) {
-    return res.status(400).json({ error: 'Ese subrubro no pertenece al recordatorio' });
-  }
+    const rec = await Recordatorio.findById(id).lean();
+    if (!rec) return res.status(404).json({ error: 'Recordatorio no encontrado' });
+    if (!(rec.subrubros_ids || []).includes(subrubroId)) {
+      return res.status(400).json({ error: 'Ese subrubro no pertenece al recordatorio' });
+    }
 
-  const iso = new Date().toISOString();
-  const hoy = hoyLocal();
-  const filtro = { recordatorio_id: id, usuario_id: usuarioId, fecha: hoy };
-  const marca = Boolean(req.body?.hecho);
+    const iso = new Date().toISOString();
+    const hoy = hoyLocal();
+    const filtro = { recordatorio_id: id, usuario_id: usuarioId, fecha: hoy };
+    const marca = Boolean(req.body?.hecho);
 
-  const ev = await RecordatorioEvento.findOneAndUpdate(
-    filtro,
-    {
-      ...(marca ? { $addToSet: { items_hechos: subrubroId } } : { $pull: { items_hechos: subrubroId } }),
-      $setOnInsert: { primera_aparicion_at: iso, mostrado_at: iso, accion: 'pendiente', accion_at: null },
-    },
-    { upsert: true, returnDocument: 'after' }
-  ).lean();
+    const ev = await RecordatorioEvento.findOneAndUpdate(
+      filtro,
+      {
+        ...(marca ? { $addToSet: { items_hechos: subrubroId } } : { $pull: { items_hechos: subrubroId } }),
+        $setOnInsert: { primera_aparicion_at: iso, mostrado_at: iso, accion: 'pendiente', accion_at: null },
+      },
+      { upsert: true, returnDocument: 'after' }
+    ).lean();
 
-  res.json({ ok: true, items_hechos: ev?.items_hechos || [] });
-}));
+    res.json({ ok: true, items_hechos: ev?.items_hechos || [] });
+  })
+);
 
 // POST /api/recordatorios/:id/completar — no vuelve a aparecer hasta mañana.
-router.post('/:id/completar', asyncHandler((req, res) => registrarAccion(req, res, 'completado')));
+router.post(
+  '/:id/completar',
+  asyncHandler((req, res) => registrarAccion(req, res, 'completado'))
+);
 
 // POST /api/recordatorios/:id/postergar — reaparece en el próximo intervalo.
-router.post('/:id/postergar', asyncHandler((req, res) => registrarAccion(req, res, 'postergado')));
+router.post(
+  '/:id/postergar',
+  asyncHandler((req, res) => registrarAccion(req, res, 'postergado'))
+);
 
 module.exports = router;
 module.exports._internals = { horariosDe, tocaMostrar, activoEnFecha, proximaAparicion, proximaVuelta, hhmmAMinutos, minutosAHhmm };

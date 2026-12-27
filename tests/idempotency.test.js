@@ -26,7 +26,7 @@ async function bootstrap() {
   await Promise.all([Movimiento.createIndexes(), CajaMovimiento.createIndexes()]);
 }
 
-const auth = (r) => r.set('Authorization', `Bearer ${adminToken}`);
+const auth = r => r.set('Authorization', `Bearer ${adminToken}`);
 
 describe('Idempotencia: prevención de duplicados', () => {
   beforeEach(bootstrap);
@@ -67,8 +67,12 @@ describe('Idempotencia: prevención de duplicados', () => {
 
   it('borrar un duplicado deja el otro registro intacto', async () => {
     // Dos altas con claves distintas → dos registros legítimos
-    const a = await auth(request(app).post(`/api/movimientos/${subrubroId}`).send({ monto: 100, fecha: '2025-01-04', tipo: 'factura', idempotency_key: 'k-a' }));
-    const b = await auth(request(app).post(`/api/movimientos/${subrubroId}`).send({ monto: 100, fecha: '2025-01-04', tipo: 'factura', idempotency_key: 'k-b' }));
+    const a = await auth(
+      request(app).post(`/api/movimientos/${subrubroId}`).send({ monto: 100, fecha: '2025-01-04', tipo: 'factura', idempotency_key: 'k-a' })
+    );
+    const b = await auth(
+      request(app).post(`/api/movimientos/${subrubroId}`).send({ monto: 100, fecha: '2025-01-04', tipo: 'factura', idempotency_key: 'k-b' })
+    );
 
     await auth(request(app).delete(`/api/movimientos/${a.body.id}`));
 
@@ -91,7 +95,14 @@ describe('Idempotencia: prevención de duplicados', () => {
 
   it('pago-vinculado respeta la idempotency_key', async () => {
     const fact = await auth(request(app).post(`/api/movimientos/${subrubroId}`).send({ monto: 400, fecha: '2025-01-06', tipo: 'factura' }));
-    const payload = { tipo: 'pago', monto_pago: 400, fecha: '2025-01-07', facturas_vinculadas_ids: [fact.body.id], metodo_pago: 'efectivo', idempotency_key: 'pv-1' };
+    const payload = {
+      tipo: 'pago',
+      monto_pago: 400,
+      fecha: '2025-01-07',
+      facturas_vinculadas_ids: [fact.body.id],
+      metodo_pago: 'efectivo',
+      idempotency_key: 'pv-1',
+    };
 
     const r1 = await auth(request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`).send(payload));
     const r2 = await auth(request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`).send(payload));

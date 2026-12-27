@@ -12,7 +12,7 @@ async function crearUser(usuario, role) {
   await User.create({ _id: id, usuario, password_hash: await bcrypt.hash('clave123', 4), role, activo: true });
   return id;
 }
-const login = async (usuario) => (await request(app).post('/api/auth/login').send({ usuario, password: 'clave123' })).body.token;
+const login = async usuario => (await request(app).post('/api/auth/login').send({ usuario, password: 'clave123' })).body.token;
 const get = (url, token) => request(app).get(url).set('Authorization', `Bearer ${token}`);
 
 describe('Sesiones: el estado del usuario manda sobre el token', () => {

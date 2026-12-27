@@ -7,14 +7,33 @@ const path = require('path');
 const mongoose = require('mongoose');
 
 const COLLECTIONS = [
-  'Counter', 'Local', 'Rubro', 'Subrubro', 'Movimiento', 'Campo', 'Categoria',
-  'ImportConfig', 'CajaMovimiento', 'CajaConfig', 'AppConfig', 'User',
-  'Producto', 'MovimientoStock', 'Audit', 'ConceptoSumatoria', 'MovimientoSumatoria', 'Banco', 'MovimientoBanco',
+  'Counter',
+  'Local',
+  'Rubro',
+  'Subrubro',
+  'Movimiento',
+  'Campo',
+  'Categoria',
+  'ImportConfig',
+  'CajaMovimiento',
+  'CajaConfig',
+  'AppConfig',
+  'User',
+  'Producto',
+  'MovimientoStock',
+  'Audit',
+  'ConceptoSumatoria',
+  'MovimientoSumatoria',
+  'Banco',
+  'MovimientoBanco',
 ];
 
 async function main() {
   const uri = process.env.MONGODB_URI;
-  if (!uri) { console.error('MONGODB_URI no definida'); process.exit(1); }
+  if (!uri) {
+    console.error('MONGODB_URI no definida');
+    process.exit(1);
+  }
 
   await mongoose.connect(uri);
   const models = require('../models');
@@ -26,14 +45,14 @@ async function main() {
     console.log(`  ${name}: ${out.data[name].length} docs`);
   }
 
-  const fname = process.argv[2] || path.join(
-    'backups',
-    `backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
-  );
+  const fname = process.argv[2] || path.join('backups', `backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
   fs.mkdirSync(path.dirname(fname), { recursive: true });
   fs.writeFileSync(fname, JSON.stringify(out, null, 2));
   console.log(`\nBackup escrito en ${fname}`);
   await mongoose.disconnect();
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

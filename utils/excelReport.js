@@ -4,16 +4,16 @@
 const ExcelJS = require('exceljs');
 
 const COLORS = {
-  header: 'FF2563EB',      // blue-600
+  header: 'FF2563EB', // blue-600
   headerText: 'FFFFFFFF',
-  title: 'FF1E293B',       // slate-800
-  subtle: 'FF64748B',      // slate-500
+  title: 'FF1E293B', // slate-800
+  subtle: 'FF64748B', // slate-500
   green: 'FF16A34A',
   red: 'FFDC2626',
   greenBg: 'FFDCFCE7',
   redBg: 'FFFEE2E2',
-  zebra: 'FFF8FAFC',       // slate-50
-  bar: 'FF60A5FA',         // blue-400
+  zebra: 'FFF8FAFC', // slate-50
+  bar: 'FF60A5FA', // blue-400
 };
 
 const MONEDA = '"$"#,##0.00';
@@ -72,12 +72,14 @@ function escribirHeader(ws, filaIdx, headers) {
 function agregarDataBar(ws, ref, color = COLORS.bar) {
   ws.addConditionalFormatting({
     ref,
-    rules: [{
-      type: 'dataBar',
-      cfvo: [{ type: 'min' }, { type: 'max' }],
-      color: { argb: color },
-      gradient: false,
-    }],
+    rules: [
+      {
+        type: 'dataBar',
+        cfvo: [{ type: 'min' }, { type: 'max' }],
+        color: { argb: color },
+        gradient: false,
+      },
+    ],
   });
 }
 
@@ -106,10 +108,17 @@ function zebra(ws, desde, hasta, ncols) {
   }
 }
 
-const flechaTendencia = (t) => (t === 'sube' ? '↑ Crecimiento' : t === 'baja' ? '↓ Caída' : '= Sin cambio');
+const flechaTendencia = t => (t === 'sube' ? '↑ Crecimiento' : t === 'baja' ? '↓ Caída' : '= Sin cambio');
 
 module.exports = {
-  COLORS, MONEDA, nombreMes,
-  nuevoWorkbook, escribirTitulo, escribirHeader,
-  agregarDataBar, colorearSigno, zebra, flechaTendencia,
+  COLORS,
+  MONEDA,
+  nombreMes,
+  nuevoWorkbook,
+  escribirTitulo,
+  escribirHeader,
+  agregarDataBar,
+  colorearSigno,
+  zebra,
+  flechaTendencia,
 };

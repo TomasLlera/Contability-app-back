@@ -8,9 +8,9 @@ const { hoyLocal, sumarDias } = require('../utils/tz');
 setupTestDb();
 
 let token, subrubroId;
-const auth = (req) => req.set('Authorization', `Bearer ${token}`);
+const auth = req => req.set('Authorization', `Bearer ${token}`);
 const hoy = () => hoyLocal();
-const dia = (n) => sumarDias(hoyLocal(), n);
+const dia = n => sumarDias(hoyLocal(), n);
 
 async function bootstrap({ diasAnticipacion = 0 } = {}) {
   const hash = await bcrypt.hash('admin123', 4);
@@ -29,8 +29,13 @@ async function bootstrap({ diasAnticipacion = 0 } = {}) {
 // auto-sincronizado, ya con método para poder confirmarlo.
 async function facturaEnCaja(vencDias, monto = 1000) {
   const fecha = dia(Math.min(vencDias, 0) - 5);
-  const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-    .send({ tipo: 'factura', monto, fecha, fecha_vencimiento: dia(vencDias), metodo_pago: 'efectivo' });
+  const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+    tipo: 'factura',
+    monto,
+    fecha,
+    fecha_vencimiento: dia(vencDias),
+    metodo_pago: 'efectivo',
+  });
   expect(f.status).toBe(200);
   await auth(request(app).post('/api/caja/auto-sync').query({ fecha: hoy() }));
   const item = await CajaMovimiento.findOne({ movimiento_id: f.body.id }).lean();
@@ -38,7 +43,7 @@ async function facturaEnCaja(vencDias, monto = 1000) {
   return { facturaId: f.body.id, cajaId: item._id };
 }
 
-const cajaDelDia = async (fecha) => (await auth(request(app).get('/api/caja').query({ fecha }))).body;
+const cajaDelDia = async fecha => (await auth(request(app).get('/api/caja').query({ fecha }))).body;
 
 describe('Confirmar en Caja: la fecha del pago es la real, nunca una futura', () => {
   beforeEach(() => bootstrap());
@@ -117,8 +122,13 @@ describe('Próximos vencimientos: se pagan desde hoy, sin navegar a su fecha', (
   });
 
   it('lo que vence fuera de la ventana no genera ítem ni aparece en próximos', async () => {
-    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`))
-      .send({ tipo: 'factura', monto: 1000, fecha: dia(-1), fecha_vencimiento: dia(20), metodo_pago: 'efectivo' });
+    const f = await auth(request(app).post(`/api/movimientos/${subrubroId}`)).send({
+      tipo: 'factura',
+      monto: 1000,
+      fecha: dia(-1),
+      fecha_vencimiento: dia(20),
+      metodo_pago: 'efectivo',
+    });
     await auth(request(app).post('/api/caja/auto-sync').query({ fecha: hoy() }));
     expect(await CajaMovimiento.countDocuments({ movimiento_id: f.body.id })).toBe(0);
     const prox = await auth(request(app).get('/api/caja/proximos').query({ fecha: hoy() }));
@@ -132,7 +142,13 @@ describe('GET /caja/dia: todo lo de la Caja en una request', () => {
   it('trae ítems del día, próximos, saldo en cuenta de ayer y saldo de apertura', async () => {
     const { cajaId: vencido } = await facturaEnCaja(-3);
     const { cajaId: proximo } = await facturaEnCaja(2);
-    await auth(request(app).post('/api/caja')).send({ fecha: dia(-1), tipo: 'saldo_cuenta', concepto: 'Saldo en cuenta', monto: 5000, metodo: 'transferencia' });
+    await auth(request(app).post('/api/caja')).send({
+      fecha: dia(-1),
+      tipo: 'saldo_cuenta',
+      concepto: 'Saldo en cuenta',
+      monto: 5000,
+      metodo: 'transferencia',
+    });
     await auth(request(app).post('/api/caja')).send({ fecha: dia(-2), tipo: 'saldo_inicial', concepto: 'Saldo anterior', monto: 800, metodo: 'efectivo' });
 
     const r = await auth(request(app).get('/api/caja/dia').query({ fecha: hoy() }));
@@ -145,7 +161,11 @@ describe('GET /caja/dia: todo lo de la Caja en una request', () => {
 
   it('mirando otro día no trae próximos', async () => {
     await facturaEnCaja(2);
-    const r = await auth(request(app).get('/api/caja/dia').query({ fecha: dia(-1) }));
+    const r = await auth(
+      request(app)
+        .get('/api/caja/dia')
+        .query({ fecha: dia(-1) })
+    );
     expect(r.body.proximos).toEqual([]);
   });
 });
@@ -161,12 +181,28 @@ describe('Arrastre de gastos manuales sin confirmar', () => {
 
   it('los pendientes manuales viejos (anteriores al corte) no se arrastran', async () => {
     const id = await Counter.next('caja');
-    await CajaMovimiento.create({ _id: id, fecha: '2026-05-15', tipo: 'gasto', concepto: 'Viejo', monto: 420642, metodo: 'efectivo', confirmado: false, created_at: '2026-05-15T12:00:00.000Z' });
+    await CajaMovimiento.create({
+      _id: id,
+      fecha: '2026-05-15',
+      tipo: 'gasto',
+      concepto: 'Viejo',
+      monto: 420642,
+      metodo: 'efectivo',
+      confirmado: false,
+      created_at: '2026-05-15T12:00:00.000Z',
+    });
     expect((await cajaDelDia(hoy())).some(c => c.id === id)).toBe(false);
   });
 
   it('un gasto manual confirmado no se arrastra', async () => {
-    const r = await auth(request(app).post('/api/caja')).send({ fecha: dia(-1), tipo: 'gasto', concepto: 'Luz', monto: 500, metodo: 'efectivo', confirmado: true });
+    const r = await auth(request(app).post('/api/caja')).send({
+      fecha: dia(-1),
+      tipo: 'gasto',
+      concepto: 'Luz',
+      monto: 500,
+      metodo: 'efectivo',
+      confirmado: true,
+    });
     expect((await cajaDelDia(hoy())).some(c => c.id === r.body.id)).toBe(false);
   });
 });

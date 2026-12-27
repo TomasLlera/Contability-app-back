@@ -32,14 +32,11 @@ async function bootstrap() {
   subrubroId = sid;
 }
 
-const crear = (body) =>
-  request(app).post(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
+const crear = body => request(app).post(`/api/movimientos/${subrubroId}`).set('Authorization', `Bearer ${adminToken}`).send(body);
 
-const pagoVinculado = (body) =>
-  request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`).set('Authorization', `Bearer ${adminToken}`).send(body);
+const pagoVinculado = body => request(app).post(`/api/movimientos/${subrubroId}/pago-vinculado`).set('Authorization', `Bearer ${adminToken}`).send(body);
 
-const get = (query = '') =>
-  request(app).get(`/api/movimientos/${subrubroId}${query}`).set('Authorization', `Bearer ${adminToken}`);
+const get = (query = '') => request(app).get(`/api/movimientos/${subrubroId}${query}`).set('Authorization', `Bearer ${adminToken}`);
 
 describe('GET /movimientos/:id — filtro por rango de fechas', () => {
   beforeEach(async () => {
@@ -104,10 +101,12 @@ describe('GET /movimientos/:id — traza de vinculación factura ↔ pagos/NC', 
     const factura = (await get()).body.movimientos.find(m => m.id === f.id);
     expect(factura.saldo).toBe(500); // 1000 − 400 − 100: el saldo REAL, no el monto
     expect(factura.pagos_aplicados).toHaveLength(2);
-    expect(factura.pagos_aplicados).toEqual(expect.arrayContaining([
-      expect.objectContaining({ monto: 400, tipo: 'pago', explicito: true, fecha: MEDIA }),
-      expect.objectContaining({ monto: 100, tipo: 'nota_credito', explicito: true, fecha: NUEVA }),
-    ]));
+    expect(factura.pagos_aplicados).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ monto: 400, tipo: 'pago', explicito: true, fecha: MEDIA }),
+        expect.objectContaining({ monto: 100, tipo: 'nota_credito', explicito: true, fecha: NUEVA }),
+      ])
+    );
   });
 
   it('el pago expone las facturas que cubrió (relación en el otro sentido)', async () => {
@@ -116,10 +115,12 @@ describe('GET /movimientos/:id — traza de vinculación factura ↔ pagos/NC', 
     const p = (await pagoVinculado({ tipo: 'pago', monto_pago: 250, fecha: NUEVA, facturas_vinculadas_ids: [f1.id, f2.id] })).body;
 
     const pago = (await get()).body.movimientos.find(m => m.id === p.id);
-    expect(pago.facturas_aplicadas).toEqual(expect.arrayContaining([
-      expect.objectContaining({ mov_id: f1.id, monto: 100, explicito: true }),
-      expect.objectContaining({ mov_id: f2.id, monto: 150, explicito: true }),
-    ]));
+    expect(pago.facturas_aplicadas).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ mov_id: f1.id, monto: 100, explicito: true }),
+        expect.objectContaining({ mov_id: f2.id, monto: 150, explicito: true }),
+      ])
+    );
     expect(pago.sin_aplicar).toBe(0);
   });
 

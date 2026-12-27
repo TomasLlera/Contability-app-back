@@ -16,25 +16,22 @@ async function main() {
   const dry = process.argv.includes('--dry');
   const all = process.argv.includes('--all');
   const uri = process.env.MONGODB_URI;
-  if (!uri) { console.error('MONGODB_URI no definida'); process.exit(1); }
+  if (!uri) {
+    console.error('MONGODB_URI no definida');
+    process.exit(1);
+  }
 
   await mongoose.connect(uri);
   console.log(`Conectado a Mongo${dry ? ' (DRY RUN)' : ''}${all ? ' (INCLUYE CONFIRMADOS)' : ''}`);
 
   // Todos los remitos (una factura con documento='remito').
-  const remitos = await Movimiento.find(
-    { tipo: 'factura', documento: 'remito' },
-    { _id: 1, fecha: 1, fecha_vencimiento: 1 }
-  ).lean();
+  const remitos = await Movimiento.find({ tipo: 'factura', documento: 'remito' }, { _id: 1, fecha: 1, fecha_vencimiento: 1 }).lean();
   console.log(`Remitos encontrados: ${remitos.length}`);
 
   const remMap = new Map(remitos.map(r => [r._id, r]));
 
   // Sus ítems de Caja enlazados por movimiento_id.
-  const items = await CajaMovimiento.find(
-    { movimiento_id: { $in: remitos.map(r => r._id) } },
-    { _id: 1, movimiento_id: 1, fecha: 1, confirmado: true }
-  ).lean();
+  const items = await CajaMovimiento.find({ movimiento_id: { $in: remitos.map(r => r._id) } }, { _id: 1, movimiento_id: 1, fecha: 1, confirmado: true }).lean();
 
   const ops = [];
   const ejemplos = [];
@@ -44,7 +41,10 @@ async function main() {
     if (!rem) continue;
     // Confirmado (confirmado === true): se contó en un día concreto → no lo movemos
     // salvo --all. null/false se tratan como no confirmados (pendientes).
-    if (it.confirmado === true && !all) { saltadosConfirmados++; continue; }
+    if (it.confirmado === true && !all) {
+      saltadosConfirmados++;
+      continue;
+    }
     const objetivo = rem.fecha_vencimiento || rem.fecha;
     if (!objetivo || it.fecha === objetivo) continue; // ya está bien agendado
     ops.push({ updateOne: { filter: { _id: it._id }, update: { $set: { fecha: objetivo } } } });
@@ -64,4 +64,7 @@ async function main() {
   await mongoose.disconnect();
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

@@ -10,7 +10,7 @@ setupTestDb();
 let token, rubroId, provId;
 const hoy = () => hoyLocal();
 const ayer = () => sumarDias(hoyLocal(), -1);
-const auth = (req) => req.set('Authorization', `Bearer ${token}`);
+const auth = req => req.set('Authorization', `Bearer ${token}`);
 
 async function bootstrap() {
   const ah = await bcrypt.hash('pass123', 4);
@@ -24,8 +24,8 @@ async function bootstrap() {
   await Subrubro.create({ _id: provId, rubro_id: rubroId, nombre: 'Proveedor', monto_base: 0 });
 }
 
-const crearBanco = (body) => auth(request(app).post('/api/bancos')).send(body);
-const gasto = (body) => auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'x', monto: 100, confirmado: true, ...body });
+const crearBanco = body => auth(request(app).post('/api/bancos')).send(body);
+const gasto = body => auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'gasto', concepto: 'x', monto: 100, confirmado: true, ...body });
 const dia = async (f = hoy()) => (await auth(request(app).get(`/api/caja/dia?fecha=${f}`))).body;
 
 describe('multi-banco', () => {
@@ -114,11 +114,23 @@ describe('multi-banco', () => {
     });
 
     it('un pago por transferencia del subrubro lleva su banco al espejo de Caja', async () => {
-      const r = await auth(request(app).post(`/api/movimientos/${provId}`)).send({ tipo: 'pago', pago: 50, fecha: hoy(), metodo_pago: 'transferencia', banco_id: san.id });
+      const r = await auth(request(app).post(`/api/movimientos/${provId}`)).send({
+        tipo: 'pago',
+        pago: 50,
+        fecha: hoy(),
+        metodo_pago: 'transferencia',
+        banco_id: san.id,
+      });
       expect(r.status).toBe(200);
       const espejo = await CajaMovimiento.findOne({ pago_mov_id: r.body.id }).lean();
       expect(espejo.banco_id).toBe(san.id);
-      await auth(request(app).put(`/api/movimientos/${r.body.id}`)).send({ tipo: 'pago', pago: 50, fecha: hoy(), metodo_pago: 'transferencia', banco_id: gal.id });
+      await auth(request(app).put(`/api/movimientos/${r.body.id}`)).send({
+        tipo: 'pago',
+        pago: 50,
+        fecha: hoy(),
+        metodo_pago: 'transferencia',
+        banco_id: gal.id,
+      });
       expect((await CajaMovimiento.findOne({ pago_mov_id: r.body.id }).lean()).banco_id).toBe(gal.id);
     });
   });
@@ -149,7 +161,13 @@ describe('multi-banco', () => {
     it('un pago cargado en el subrubro y el vencimiento sincronizado nacen con su banco', async () => {
       const p = await auth(request(app).post(`/api/movimientos/${provId}`)).send({ tipo: 'pago', pago: 50, fecha: hoy(), metodo_pago: 'transferencia' });
       expect(p.body.banco_id).toBe(san.id);
-      await auth(request(app).post(`/api/movimientos/${provId}`)).send({ tipo: 'factura', monto: 300, fecha: hoy(), fecha_vencimiento: hoy(), metodo_pago: 'transferencia' });
+      await auth(request(app).post(`/api/movimientos/${provId}`)).send({
+        tipo: 'factura',
+        monto: 300,
+        fecha: hoy(),
+        fecha_vencimiento: hoy(),
+        metodo_pago: 'transferencia',
+      });
       const { CajaConfig } = require('../models');
       await CajaConfig.updateOne({ _id: 'main' }, { $set: { rubros_sync: [rubroId] } }, { upsert: true });
       await auth(request(app).post(`/api/caja/auto-sync?fecha=${hoy()}`));
@@ -180,7 +198,13 @@ describe('multi-banco', () => {
     });
 
     it('guarda un saldo por banco; el total de ayer es la suma', async () => {
-      const r = await auth(request(app).put('/api/caja/saldos-cuenta')).send({ fecha: ayer(), saldos: [{ banco_id: gal.id, monto: 1000 }, { banco_id: san.id, monto: 500 }] });
+      const r = await auth(request(app).put('/api/caja/saldos-cuenta')).send({
+        fecha: ayer(),
+        saldos: [
+          { banco_id: gal.id, monto: 1000 },
+          { banco_id: san.id, monto: 500 },
+        ],
+      });
       expect(r.body.total).toBe(1500);
       const d = await dia();
       expect(d.saldo_cuenta_ayer).toBe(1500);
@@ -188,11 +212,30 @@ describe('multi-banco', () => {
     });
 
     it('editar reemplaza, vacío borra, y un saldo viejo sin banco se reemplaza', async () => {
-      await CajaMovimiento.create({ _id: await Counter.next('caja'), fecha: hoy(), tipo: 'saldo_cuenta', concepto: 'Saldo en cuenta', monto: 999, metodo: 'transferencia' });
-      await auth(request(app).put('/api/caja/saldos-cuenta')).send({ fecha: hoy(), saldos: [{ banco_id: gal.id, monto: 100 }, { banco_id: san.id, monto: 200 }] });
+      await CajaMovimiento.create({
+        _id: await Counter.next('caja'),
+        fecha: hoy(),
+        tipo: 'saldo_cuenta',
+        concepto: 'Saldo en cuenta',
+        monto: 999,
+        metodo: 'transferencia',
+      });
+      await auth(request(app).put('/api/caja/saldos-cuenta')).send({
+        fecha: hoy(),
+        saldos: [
+          { banco_id: gal.id, monto: 100 },
+          { banco_id: san.id, monto: 200 },
+        ],
+      });
       let docs = await CajaMovimiento.find({ fecha: hoy(), tipo: 'saldo_cuenta' }).lean();
       expect(docs.map(d => d.monto).sort()).toEqual([100, 200]);
-      await auth(request(app).put('/api/caja/saldos-cuenta')).send({ fecha: hoy(), saldos: [{ banco_id: gal.id, monto: 150 }, { banco_id: san.id, monto: '' }] });
+      await auth(request(app).put('/api/caja/saldos-cuenta')).send({
+        fecha: hoy(),
+        saldos: [
+          { banco_id: gal.id, monto: 150 },
+          { banco_id: san.id, monto: '' },
+        ],
+      });
       docs = await CajaMovimiento.find({ fecha: hoy(), tipo: 'saldo_cuenta' }).lean();
       expect(docs).toHaveLength(1);
       expect(docs[0]).toMatchObject({ banco_id: gal.id, monto: 150 });
@@ -200,7 +243,13 @@ describe('multi-banco', () => {
     });
 
     it('cierre de ayer por banco: saldo − transferencias confirmadas ± movimientos entre bancos', async () => {
-      await auth(request(app).put('/api/caja/saldos-cuenta')).send({ fecha: ayer(), saldos: [{ banco_id: gal.id, monto: 1000 }, { banco_id: san.id, monto: 500 }] });
+      await auth(request(app).put('/api/caja/saldos-cuenta')).send({
+        fecha: ayer(),
+        saldos: [
+          { banco_id: gal.id, monto: 1000 },
+          { banco_id: san.id, monto: 500 },
+        ],
+      });
       await gasto({ fecha: ayer(), metodo: 'transferencia', banco_id: gal.id, monto: 300 });
       await gasto({ fecha: ayer(), metodo: 'transferencia', banco_id: gal.id, monto: 50, confirmado: false });
       await auth(request(app).post('/api/bancos/movimientos')).send({ fecha: ayer(), banco_origen_id: gal.id, banco_destino_id: san.id, monto: 200 });
@@ -215,7 +264,8 @@ describe('multi-banco', () => {
       gal = (await crearBanco({ nombre: 'Galicia' })).body;
       san = (await crearBanco({ nombre: 'Santander' })).body;
     });
-    const mover = (body) => auth(request(app).post('/api/bancos/movimientos')).send({ fecha: hoy(), banco_origen_id: gal.id, banco_destino_id: san.id, monto: 100, ...body });
+    const mover = body =>
+      auth(request(app).post('/api/bancos/movimientos')).send({ fecha: hoy(), banco_origen_id: gal.id, banco_destino_id: san.id, monto: 100, ...body });
 
     it('valida origen ≠ destino, monto > 0 y bancos activos', async () => {
       expect((await mover({ banco_destino_id: gal.id })).status).toBe(400);
@@ -256,15 +306,35 @@ describe('multi-banco', () => {
       await gasto({ metodo: 'transferencia', banco_id: san.id, monto: 10, confirmado: false });
       await gasto({ metodo: 'efectivo', monto: 7, es_especial: true });
       await auth(request(app).post('/api/caja')).send({ fecha: hoy(), tipo: 'empleado', concepto: 'Ana', monto: 500, metodo: 'efectivo' });
-      await auth(request(app).put('/api/caja/saldos-cuenta')).send({ fecha: ayer(), saldos: [{ banco_id: gal.id, monto: 1000 }, { banco_id: san.id, monto: 500 }] });
-      await auth(request(app).put('/api/caja/saldos-cuenta')).send({ fecha: hoy(), saldos: [{ banco_id: gal.id, monto: 1300 }, { banco_id: san.id, monto: 400 }] });
+      await auth(request(app).put('/api/caja/saldos-cuenta')).send({
+        fecha: ayer(),
+        saldos: [
+          { banco_id: gal.id, monto: 1000 },
+          { banco_id: san.id, monto: 500 },
+        ],
+      });
+      await auth(request(app).put('/api/caja/saldos-cuenta')).send({
+        fecha: hoy(),
+        saldos: [
+          { banco_id: gal.id, monto: 1300 },
+          { banco_id: san.id, monto: 400 },
+        ],
+      });
       await auth(request(app).post('/api/bancos/movimientos')).send({ fecha: hoy(), banco_origen_id: gal.id, banco_destino_id: san.id, monto: 100 });
 
       const url = (q = '') => `/api/caja/graficas?desde=${ayer()}&hasta=${hoy()}&vista=dia${q}`;
       const todos = (await auth(request(app).get(url()))).body.periodos;
       const d = todos.find(p => p.key === hoy());
       // Igual que la agregación vieja del front: pendientes incluidos.
-      expect(d).toMatchObject({ gastosTrans: 150, gastosEfvo: 7, ingresosEfvo: 500, gastosEspeciales: 7, totalGastos: 157, saldoCuentaLast: 1700, transDelta: 200 });
+      expect(d).toMatchObject({
+        gastosTrans: 150,
+        gastosEfvo: 7,
+        ingresosEfvo: 500,
+        gastosEspeciales: 7,
+        totalGastos: 157,
+        saldoCuentaLast: 1700,
+        transDelta: 200,
+      });
       expect(d.gastosTransPorBanco).toEqual({ [gal.id]: 100, [san.id]: 50 });
       // Evolución por banco: el movimiento entre bancos se refleja.
       expect(d.saldoPorBanco).toEqual({ [gal.id]: 1200, [san.id]: 500 });

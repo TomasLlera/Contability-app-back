@@ -14,10 +14,8 @@ async function crear(usuario, role, password = 'clave123') {
   invalidarUsuario(id);
   return id;
 }
-const login = async (usuario, password = 'clave123') =>
-  (await request(app).post('/api/auth/login').send({ usuario, password }));
-const cambiar = (token, body) =>
-  request(app).put('/api/users/me/password').set('Authorization', `Bearer ${token}`).send(body);
+const login = async (usuario, password = 'clave123') => await request(app).post('/api/auth/login').send({ usuario, password });
+const cambiar = (token, body) => request(app).put('/api/users/me/password').set('Authorization', `Bearer ${token}`).send(body);
 
 describe('cambio de la propia contraseña', () => {
   it('un admin cambia la suya: pide la actual, devuelve un token nuevo y la vieja deja de servir', async () => {
