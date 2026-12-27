@@ -136,7 +136,7 @@ router.get(
     ws.getColumn(5).width = 12;
     ws.getColumn(6).width = 16;
 
-    const safe = `${rubro.nombre}`.replace(/[^\w\-]+/g, '_').slice(0, 40);
+    const safe = `${rubro.nombre}`.replace(/[^\w-]+/g, '_').slice(0, 40);
     await enviarWorkbook(res, wb, `analisis_${safe}_${mes}.xlsx`);
   })
 );
@@ -262,7 +262,7 @@ router.get(
       }
     }
     filaComparativa(wsR, r++, 'Gastos especiales', resActual.especiales, resAnterior.especiales);
-    filaComparativa(wsR, r++, 'Saldo neto (ingresos − egresos)', resActual.neto, resAnterior.neto);
+    filaComparativa(wsR, r, 'Saldo neto (ingresos − egresos)', resActual.neto, resAnterior.neto);
     wsR.getColumn(1).width = 32;
     [2, 3, 4].forEach(c => {
       wsR.getColumn(c).width = 18;
@@ -355,7 +355,7 @@ router.get(
     c++;
     filaComparativa(wsC, c++, 'Ingresos (mes)', resActual.ingresos, resAnterior.ingresos);
     filaComparativa(wsC, c++, 'Egresos (mes)', resActual.egresos, resAnterior.egresos);
-    filaComparativa(wsC, c++, 'Saldo neto (mes)', resActual.neto, resAnterior.neto);
+    filaComparativa(wsC, c, 'Saldo neto (mes)', resActual.neto, resAnterior.neto);
     wsC.getColumn(1).width = 24;
     [2, 3, 4].forEach(x => {
       wsC.getColumn(x).width = 18;
