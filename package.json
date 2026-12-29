@@ -31,7 +31,7 @@
     "pdfkit": "^0.19.1",
     "pino": "^9.5.0",
     "resend": "^6.12.3",
-    "xlsx": "^0.18.5"
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
