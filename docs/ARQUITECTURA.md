@@ -82,6 +82,27 @@ El camino inverso también existe. Al confirmar un pendiente desde la Caja (`POS
 - **Fechas en hora argentina en todo el backend** (`utils/tz.js`, `APP_TZ`), sin depender de la zona del servidor.
 - **El backup no exporta contraseñas, y el import no toca usuarios ni auditoría**, para que restaurar no deje a nadie sin poder entrar ni falsee la traza.
 
+## Por qué `xlsx` está en `vendor/`
+
+`xlsx` (SheetJS) lee los Excel que suben los usuarios en movimientos, IVA y stock. Su autor dejó de publicar en npm: ahí la última versión es la 0.18.5, que tiene dos fallas de seguridad conocidas, corregidas en la 0.19.3 y la 0.20.2. Las versiones nuevas están solo en el sitio oficial, `https://cdn.sheetjs.com`.
+
+Por eso el paquete oficial está guardado en `vendor/xlsx-0.20.3.tgz` y `package.json` apunta a ese archivo, igual que en el frontend. Así, instalar no depende de que ese sitio funcione, y `package-lock.json` guarda la huella del archivo: si cambia, `npm ci` falla.
+
+**No instalar `xlsx` desde npm** (`npm install xlsx` volvería a la 0.18.5) ni copias publicadas por terceros.
+
+Las actualizaciones no aparecen solas: hay que mirar cada tanto los [avisos de seguridad](https://cdn.sheetjs.com/advisories/) y las versiones en el sitio oficial. Para actualizar, reemplazando `X.Y.Z`, y a la par del frontend:
+
+1. `curl -o vendor/xlsx-X.Y.Z.tgz https://cdn.sheetjs.com/xlsx-X.Y.Z/xlsx-X.Y.Z.tgz`
+2. `npm install ./vendor/xlsx-X.Y.Z.tgz`
+3. Borrar el `.tgz` anterior y revisar que en `package-lock.json` solo cambien `xlsx` y sus dependencias.
+4. `npm test` con `TZ=UTC` (como trabaja Render) y con `TZ=America/Argentina/Buenos_Aires`. `tests/importar-excel.test.js` lee archivos guardados en `tests/archivos/`: si cambia una fecha o un monto, no seguir hasta entender por qué.
+
+### Qué cambió al pasar de la 0.18.5 a la 0.20.3
+
+- **Excel con base 1904.** Algunos Excel, sobre todo de versiones viejas para Mac, cuentan los días desde 1904 y no desde 1900. La 0.18.5 no lo tenía en cuenta y se guardaban fechas 4 años y 1 día anteriores (01/07/2025 quedaba como 30/06/2021). Ahora se guarda el día correcto. Lo importado antes no se corrige solo, y si se vuelve a importar no se detecta como duplicado.
+- **CSV de stock.** Un texto con forma de hora, como `10:30`, ahora se lee como número (0,4375).
+- **Solo con el servidor en hora argentina.** Las fechas de los `.xlsx` ya no suman 48 segundos.
+
 ## Deuda técnica
 
 | Tema | Situación | Propuesta |
@@ -93,4 +114,5 @@ El camino inverso también existe. Al confirmar un pendiente desde la Caja (`POS
 | **Contraseña de un usuario inexistente** | `PUT /api/users/:id/password` responde `{ ok: true }` aunque el id no exista, en lugar de 404. | Devolver 404 cuando `findByIdAndUpdate` no encuentra al usuario, con un test. |
 | **Nombre viejo en textos** | El README del ZIP de backup y el remitente del email todavía dicen "CA-Gestión" / "Contabilidad". | Cambiar los textos (afecta lo que ve el usuario, por eso va aparte). |
 | **Tests lentos** | La suite completa tarda ~10 minutos porque cada archivo levanta su propio MongoDB en memoria. | Compartir una instancia por corrida (`globalSetup`) o correr en paralelo con una base por worker. |
+| **Montos en los CSV de stock** | En los CSV separados por punto y coma, `POST /api/stock/import-productos` lee mal la coma decimal: `1.234,56` entra como 1,23456, `1234,56` como 123456 y `0,5` como 5. Pasa igual con `xlsx` 0.18.5 y 0.20.3. En `.xlsx` y `.xls` con celdas numéricas no pasa. | Leer el CSV como texto y convertir los montos con formato argentino, con tests. Mientras tanto, importar stock en `.xlsx`. |
 | **Funciones reservadas sin implementar** | Retenciones bancarias y fecha de acreditación de tarjetas (`retencion_pct`, `monto_neto`, `fecha_acreditacion` quedan en `null`). | Están como issues. |
