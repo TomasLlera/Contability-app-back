@@ -83,6 +83,33 @@ describe.each(['xlsx', 'xls'])('Compras de IVA: importar un .%s', ext => {
   });
 });
 
+// La 0.18.5 leía mal estos dos casos. Si alguno falla, se volvió a una versión vieja de xlsx.
+describe('Fechas que xlsx 0.18.5 leía mal', () => {
+  const fechasMovimientos = async nombre => {
+    const mapping = JSON.stringify({ Fecha: 'fecha', 'Imp. Total': 'monto' });
+    expect((await subir('/api/movimientos/import/1', nombre, { mapping })).status).toBe(200);
+    return (await Movimiento.find().sort({ _id: 1 }).lean()).map(m => m.fecha);
+  };
+  const fechasIva = async nombre => {
+    expect((await subir('/api/iva/compras/import', nombre)).status).toBe(200);
+    return (await IvaCompra.find().sort({ _id: 1 }).lean()).map(c => c.fecha);
+  };
+
+  // Excel viejo de Mac: cuenta los días desde 1904. Se guardaban 4 años y 1 día antes.
+  it('un Excel con base 1904 guarda el día correcto', async () => {
+    const dias = ['2025-07-01', '2025-07-31'];
+    expect(await fechasMovimientos('base-1904.xlsx')).toEqual(dias);
+    expect(await fechasIva('base-1904.xlsx')).toEqual(dias);
+  });
+
+  // Días en que Argentina adelantó la hora a medianoche. En UTC no fallaba; en hora argentina, IVA guardaba el día anterior.
+  it.each(['xlsx', 'xls'])('los días de cambio de hora de un .%s guardan el día correcto', async ext => {
+    const dias = ['2007-12-30', '2008-10-19'];
+    expect(await fechasMovimientos(`cambio-de-hora.${ext}`)).toEqual(dias);
+    expect(await fechasIva(`cambio-de-hora.${ext}`)).toEqual(dias);
+  });
+});
+
 // Esta importación no convierte fechas: una fecha queda como el número de serie de Excel.
 describe.each([
   ['xlsx', '45717'],
