@@ -7,7 +7,9 @@ let mongo;
 function setupTestDb() {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
-    await mongoose.connect(mongo.getUri());
+    // El driver de mongodb (7.6 o mayor) carga `os` con import(), que Jest no permite: sin esto
+    // la conexión nunca se completa. Fuera de Jest no hace falta (NODE-7832).
+    await mongoose.connect(mongo.getUri(), { runtimeAdapters: { os: require('os') } });
   });
 
   afterEach(async () => {
