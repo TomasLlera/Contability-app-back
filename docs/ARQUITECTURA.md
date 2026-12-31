@@ -103,6 +103,13 @@ Las actualizaciones no aparecen solas: hay que mirar cada tanto los [avisos de s
 - **CSV de stock.** Un texto con forma de hora, como `10:30`, ahora se lee como número (0,4375).
 - **Solo con el servidor en hora argentina.** Las fechas de los `.xlsx` ya no suman 48 segundos.
 
+## Tope al restaurar un backup
+
+`POST /api/backup/import` rechaza con 400 los ZIP que descomprimidos superan `MAX_BACKUP_DESCOMPRIMIDO_MB` (100 MB, en `routes/backup.js`), y también los dañados. Lee y valida el ZIP completo antes de escribir, así que un rechazo no cambia ningún dato.
+
+- El tope suma todos los archivos del ZIP. El export guarda los datos dos veces (`backup.json` y un archivo por sector), así que alcanza para unos 50 MB de datos.
+- Existe porque un ZIP de pocos KB puede ocupar varios GB al abrirse y dejar al servidor sin memoria. Antes de subirlo, mirar cuánta memoria tiene el servidor: al leer el JSON se usa bastante más que su tamaño.
+
 ## Deuda técnica
 
 | Tema | Situación | Propuesta |
@@ -115,4 +122,5 @@ Las actualizaciones no aparecen solas: hay que mirar cada tanto los [avisos de s
 | **Nombre viejo en textos** | El README del ZIP de backup y el remitente del email todavía dicen "CA-Gestión" / "Contabilidad". | Cambiar los textos (afecta lo que ve el usuario, por eso va aparte). |
 | **Tests lentos** | La suite completa tarda ~10 minutos porque cada archivo levanta su propio MongoDB en memoria. | Compartir una instancia por corrida (`globalSetup`) o correr en paralelo con una base por worker. |
 | **Montos en los CSV de stock** | En los CSV separados por punto y coma, `POST /api/stock/import-productos` lee mal la coma decimal: `1.234,56` entra como 1,23456, `1234,56` como 123456 y `0,5` como 5. Pasa igual con `xlsx` 0.18.5 y 0.20.3. En `.xlsx` y `.xls` con celdas numéricas no pasa. | Leer el CSV como texto y convertir los montos con formato argentino, con tests. Mientras tanto, importar stock en `.xlsx`. |
+| **Avisos de `npm audit` por `exceljs`** | `exceljs` 4.4.0 trae `unzipper` y `uuid` en versiones con fallas conocidas. No se pueden aprovechar en Kontia: `exceljs` solo crea los reportes, no lee archivos de usuarios; `unzipper` falla al extraer a disco, que no se usa, y `uuid` en funciones que `exceljs` no llama. No hay una versión estable más nueva. | Dejarlo así y actualizar cuando salga una versión corregida. No usar `npm audit fix --force`: bajaría `exceljs` a la 1.7.0. Si algún día se leen con `exceljs` archivos subidos por usuarios, revisarlo antes. |
 | **Funciones reservadas sin implementar** | Retenciones bancarias y fecha de acreditación de tarjetas (`retencion_pct`, `monto_neto`, `fecha_acreditacion` quedan en `null`). | Están como issues. |
