@@ -8,6 +8,7 @@ const { audit } = require('../middleware/audit');
 const { asyncHandler } = require('../middleware/errorHandler');
 const logger = require('../logger');
 const { hoyLocal, sumarDias, esFechaValida } = require('../utils/tz');
+const { enTurno } = require('../utils/turnos');
 
 const now = () => new Date().toISOString();
 
@@ -653,7 +654,7 @@ router.put(
   requireAdmin,
   audit('caja_saldo_cuenta'),
   asyncHandler(async (req, res) => {
-    res.json(await db.setSaldosCuenta(req.body?.fecha, req.body?.saldos));
+    res.json(await enTurno('saldos-cuenta', () => db.setSaldosCuenta(req.body?.fecha, req.body?.saldos)));
   })
 );
 
@@ -709,7 +710,16 @@ router.post(
     // Transferencia (gasto, ingreso, empleado o saldo en cuenta): el banco elegido o el
     // predeterminado. El saldo en cuenta por banco se carga por PUT /saldos-cuenta.
     const bancoFinal = await db.resolverBanco(metodoFinal, req.body.banco_id, { subrubroId: subrubro_id });
-    try {
+    const guardar = async () => {
+      // Un saldo en cuenta por día y banco: si ya está, se actualiza.
+      if (tipo === 'saldo_cuenta') {
+        const previo = await CajaMovimiento.findOneAndUpdate(
+          { fecha, tipo, banco_id: bancoFinal },
+          { $set: { monto: Number(monto) } },
+          { returnDocument: 'after' }
+        ).lean();
+        if (previo) return previo;
+      }
       const mov = await CajaMovimiento.create({
         _id: id,
         fecha,
@@ -725,7 +735,10 @@ router.post(
         idempotency_key: idempotency_key ? String(idempotency_key) : null,
         created_at: now(),
       });
-      res.json(withId(mov.toObject()));
+      return mov.toObject();
+    };
+    try {
+      res.json(withId(await (tipo === 'saldo_cuenta' ? enTurno('saldos-cuenta', guardar) : guardar())));
     } catch (err) {
       // Backstop de carrera ante el índice único.
       if (err.code === 11000 && idempotency_key) {

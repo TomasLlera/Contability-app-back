@@ -7,6 +7,7 @@ const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
 const subirArchivo = require('../middleware/subirArchivo');
 const { hoyLocal } = require('../utils/tz');
+const { unaImportacion } = require('../utils/turnos');
 
 // Límite de 10 MB: el archivo se procesa en memoria (antes no había tope).
 const recibirArchivo = subirArchivo(10);
@@ -201,7 +202,7 @@ router.get('/export/:subrubroId', async (req, res) => {
   }
 });
 
-router.post('/import/:rubroId', requireAdmin, recibirArchivo, audit('movimientos_import'), async (req, res) => {
+async function importarMovimientos(req, res) {
   try {
     const rubroId = Number(req.params.rubroId);
     const mapping = JSON.parse(req.body.mapping || '{}');
@@ -432,7 +433,8 @@ router.post('/import/:rubroId', requireAdmin, recibirArchivo, audit('movimientos
     console.error('Import error:', e);
     res.status(400).json({ error: e.message });
   }
-});
+}
+router.post('/import/:rubroId', requireAdmin, recibirArchivo, audit('movimientos_import'), unaImportacion('movimientos', importarMovimientos));
 
 function expandirCeldasFusionadas(sheet) {
   const merges = sheet['!merges'] || [];
