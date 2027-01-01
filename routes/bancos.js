@@ -4,6 +4,7 @@ const db = require('../db');
 const { asyncHandler } = require('../middleware/errorHandler');
 const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
+const { enTurno } = require('../utils/turnos');
 
 // Bancos de la Caja del Día (multi-banco) y movimientos entre bancos propios.
 // Ver db.js, sección BANCOS.
@@ -57,7 +58,7 @@ router.post(
   requireAdmin,
   audit('banco'),
   asyncHandler(async (req, res) => {
-    res.json(await db.createBanco(req.body || {}));
+    res.json(await enTurno('bancos', () => db.createBanco(req.body || {})));
   })
 );
 
@@ -76,7 +77,7 @@ router.put(
   requireAdmin,
   audit('banco'),
   asyncHandler(async (req, res) => {
-    res.json(await db.updateBanco(req.params.id, req.body || {}));
+    res.json(await enTurno('bancos', () => db.updateBanco(req.params.id, req.body || {})));
   })
 );
 
@@ -86,7 +87,7 @@ router.delete(
   requireAdmin,
   audit('banco'),
   asyncHandler(async (req, res) => {
-    res.json(await db.deleteBanco(req.params.id));
+    res.json(await enTurno('bancos', () => db.deleteBanco(req.params.id)));
   })
 );
 

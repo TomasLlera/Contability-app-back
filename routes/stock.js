@@ -10,6 +10,7 @@ const recibirArchivo = subirArchivo(10);
 
 const { hoyLocal } = require('../utils/tz');
 const { escaparRegex } = require('../utils/texto');
+const { unaImportacion } = require('../utils/turnos');
 const now = () => hoyLocal();
 const withId = doc => (doc ? { ...doc, id: doc._id } : doc);
 
@@ -204,7 +205,7 @@ router.get('/export-productos', async (req, res, next) => {
 });
 
 // POST /api/stock/import-productos — importa productos desde Excel
-router.post('/import-productos', requireAdmin, audit('producto_import'), recibirArchivo, async (req, res, next) => {
+async function importarProductos(req, res, next) {
   try {
     if (!req.file) return res.status(400).json({ error: 'Archivo requerido' });
     const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
@@ -248,7 +249,8 @@ router.post('/import-productos', requireAdmin, audit('producto_import'), recibir
   } catch (err) {
     next(err);
   }
-});
+}
+router.post('/import-productos', requireAdmin, audit('producto_import'), recibirArchivo, unaImportacion('stock', importarProductos));
 
 // GET /api/stock/graficas — ventas y ganancia agrupadas por periodo
 router.get('/graficas', async (req, res, next) => {

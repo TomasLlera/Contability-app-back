@@ -6,6 +6,7 @@ const { IvaCompra, IvaVenta, IvaConfig, IvaCredito, IvaAjuste, Counter, Movimien
 const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
 const subirArchivo = require('../middleware/subirArchivo');
+const { unaImportacion } = require('../utils/turnos');
 // Límite de 10 MB: el archivo se procesa en memoria (antes no había tope).
 const recibirArchivo = subirArchivo(10);
 
@@ -217,7 +218,7 @@ router.get('/compras/lotes', async (req, res, next) => {
 });
 
 // POST /api/iva/compras/import — sube un Excel, valida duplicados y ACUMULA
-router.post('/compras/import', requireAdmin, audit('iva_compra_import'), recibirArchivo, async (req, res, next) => {
+async function importarCompras(req, res, next) {
   try {
     if (!req.file) return res.status(400).json({ error: 'Archivo requerido' });
     const mapping = await getMapping();
@@ -328,7 +329,8 @@ router.post('/compras/import', requireAdmin, audit('iva_compra_import'), recibir
   } catch (err) {
     next(err);
   }
-});
+}
+router.post('/compras/import', requireAdmin, audit('iva_compra_import'), recibirArchivo, unaImportacion('iva', importarCompras));
 
 // POST /api/iva/compras — carga manual de un comprobante de compra
 router.post('/compras', requireAdmin, audit('iva_compra'), async (req, res, next) => {
