@@ -9,6 +9,7 @@ const subirArchivo = require('../middleware/subirArchivo');
 const recibirArchivo = subirArchivo(10);
 
 const { hoyLocal } = require('../utils/tz');
+const { escaparRegex } = require('../utils/texto');
 const now = () => hoyLocal();
 const withId = doc => (doc ? { ...doc, id: doc._id } : doc);
 
@@ -233,7 +234,7 @@ router.post('/import-productos', requireAdmin, audit('producto_import'), recibir
         descripcion: (row['Descripción'] || row['Descripcion'] || row['descripcion'] || '').toString().trim(),
         subrubro_id,
       };
-      const existing = await Producto.findOne({ nombre: { $regex: `^${nombre}$`, $options: 'i' }, activo: true });
+      const existing = await Producto.findOne({ nombre: { $regex: `^${escaparRegex(nombre)}$`, $options: 'i' }, activo: true });
       if (existing) {
         await Producto.findByIdAndUpdate(existing._id, data);
         actualizados++;

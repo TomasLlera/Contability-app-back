@@ -13,6 +13,7 @@
 //    transferencia den exactamente lo mismo antes y después. Si no, sale con error.
 require('dotenv').config({ quiet: true });
 const mongoose = require('mongoose');
+const { escaparRegex } = require('../utils/texto');
 
 const args = process.argv.slice(2);
 const DRY = args.includes('--dry-run');
@@ -47,7 +48,7 @@ async function main() {
   if (BANCO) {
     banco = /^\d+$/.test(BANCO)
       ? await Banco.findById(Number(BANCO)).lean()
-      : await Banco.findOne({ nombre: { $regex: new RegExp(`^${BANCO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } }).lean();
+      : await Banco.findOne({ nombre: { $regex: new RegExp(`^${escaparRegex(BANCO)}$`, 'i') } }).lean();
     if (!banco) {
       console.error(`No existe el banco "${BANCO}"`);
       await mongoose.disconnect();

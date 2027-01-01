@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml/badge.svg)](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml)
 
-> **Resumen en español.** Kontia es una app de gestión contable para comercios: proveedores y sus facturas, pagos, caja diaria con varios bancos, IVA, ventas y tarjetas, stock y reportes en Excel. Este repositorio es la API (Node.js, Express y MongoDB). Hoy la usa un comercio real todos los días; otro la usó y está en pausa. Cada comercio tiene su propia instancia. Tiene 546 tests automáticos y un CI que corre lint, formato y tests en cada pull request.
+> **Resumen en español.** Kontia es una app de gestión contable para comercios: proveedores y sus facturas, pagos, caja diaria con varios bancos, IVA, ventas y tarjetas, stock y reportes en Excel. Este repositorio es la API (Node.js, Express y MongoDB). Hoy la usa un comercio real todos los días; otro la usó y está en pausa. Cada comercio tiene su propia instancia. Tiene 557 tests automáticos y un CI que corre lint, formato y tests en cada pull request.
 
 Kontia is the REST API behind an accounting and cash-management app for small retail businesses. One shop uses it every day; a second one used it and is currently on pause. Each business runs its own instance (backend + database). The web client lives in its own repository: **[Contability-app-front](https://github.com/TomasLlera/Contability-app-front)** (React and Vite).
 
@@ -92,7 +92,7 @@ On the first login, if the database has no users, a `superadmin` is created from
 
 ## Tests and quality
 
-- **546 tests in 39 files**, all passing. They hit the API over HTTP (status codes, permissions, validation) and cover money and dates: payment allocation, cash-register sync, partial payments, VAT, imports, backup and restore.
+- **557 tests in 40 files**, all passing. They hit the API over HTTP (status codes, permissions, validation) and cover money and dates: payment allocation, cash-register sync, partial payments, VAT, imports, backup and restore.
 - **Coverage:** 83.0% of lines, 79.0% of statements, 78.3% of functions, 65.7% of branches.
 - **ESLint:** 0 errors. Functions with cyclomatic complexity above 25 are reported as warnings (20 today) and tracked as technical debt.
 - **Prettier** formatting, checked in CI.
