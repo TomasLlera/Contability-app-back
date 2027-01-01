@@ -5,6 +5,8 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const requireSuperAdmin = require('../middleware/requireSuperAdmin');
 const { writeAudit } = require('../middleware/audit');
 const subirArchivo = require('../middleware/subirArchivo');
+const { COLECCIONES_BACKUP } = require('../utils/coleccionesBackup');
+const recalcularContadores = require('../utils/contadores');
 const validarBackup = require('../utils/validarBackup');
 const models = require('../models');
 
@@ -14,86 +16,6 @@ const models = require('../models');
 const MAX_BACKUP_DESCOMPRIMIDO_MB = 100;
 
 const recibirArchivo = subirArchivo(50);
-
-// Sectores del backup: cada colección en su propio archivo JSON (nombre humano).
-const SECTORES = [
-  { model: 'Local', file: 'locales' },
-  { model: 'Rubro', file: 'rubros' },
-  { model: 'Subrubro', file: 'subrubros' },
-  { model: 'Movimiento', file: 'movimientos' },
-  { model: 'ConceptoSumatoria', file: 'sumatoria_conceptos' },
-  { model: 'MovimientoSumatoria', file: 'sumatoria_movimientos' },
-  { model: 'Banco', file: 'bancos' },
-  { model: 'MovimientoBanco', file: 'movimientos_banco' },
-  { model: 'Campo', file: 'campos' },
-  { model: 'Categoria', file: 'categorias' },
-  { model: 'CajaMovimiento', file: 'caja_movimientos' },
-  { model: 'CajaConfig', file: 'caja_config' },
-  { model: 'AppConfig', file: 'configuracion' },
-  { model: 'ImportConfig', file: 'import_config' },
-  { model: 'Producto', file: 'productos' },
-  { model: 'MovimientoStock', file: 'movimientos_stock' },
-  { model: 'IvaCompra', file: 'iva_compras' },
-  { model: 'IvaVenta', file: 'iva_ventas' },
-  { model: 'IvaConfig', file: 'iva_config' },
-  { model: 'IvaCredito', file: 'iva_creditos' },
-  { model: 'IvaAjuste', file: 'iva_ajustes' },
-  { model: 'VentaSistema', file: 'ventas_sistema' },
-  { model: 'TarjetaTransaccion', file: 'tarjetas' },
-  // Los recordatorios se respaldan; sus eventos (qué se mostró/completó cada día) no:
-  // son telemetría operativa acotada, igual que CajaDescarte, y restaurarlos falsearía
-  // el historial. Al importar, cada usuario arranca el día limpio.
-  { model: 'Recordatorio', file: 'recordatorios' },
-  { model: 'User', file: 'usuarios' }, // se exporta SIN password_hash
-  { model: 'Audit', file: 'auditoria' },
-  { model: 'Counter', file: 'counters' }, // preserva los auto-increment
-];
-
-// Contador (Counter._id) → modelo cuyos _id numera. Tras importar, cada contador se
-// recalcula con el _id máximo de su colección.
-const CONTADORES = {
-  locales: 'Local',
-  rubros: 'Rubro',
-  subrubros: 'Subrubro',
-  movimientos: 'Movimiento',
-  campos_rubro: 'Campo',
-  categorias_movimiento: 'Categoria',
-  caja: 'CajaMovimiento',
-  productos: 'Producto',
-  movimientos_stock: 'MovimientoStock',
-  iva_compras: 'IvaCompra',
-  iva_ventas: 'IvaVenta',
-  iva_creditos: 'IvaCredito',
-  ventas_sistema: 'VentaSistema',
-  tarjetas: 'TarjetaTransaccion',
-  recordatorios: 'Recordatorio',
-  users: 'User',
-  audit: 'Audit',
-  sumatoria_conceptos: 'ConceptoSumatoria',
-  sumatoria_movimientos: 'MovimientoSumatoria',
-  bancos: 'Banco',
-  movimientos_banco: 'MovimientoBanco',
-};
-
-// Deja cada contador en max(_id) de su colección (y nunca por debajo de lo que ya
-// tenía). Antes se restauraba el valor del backup: en modo "merge" un backup viejo
-// bajaba los contadores por debajo de los _id existentes y las altas siguientes
-// chocaban con E11000; con `users` y `audit` pasaba siempre, porque esas colecciones
-// no se restauran pero su contador sí (y writeAudit tragaba el error en silencio).
-async function recalcularContadores(seqAntes) {
-  for (const [nombre, modelo] of Object.entries(CONTADORES)) {
-    const Model = models[modelo];
-    if (!Model) continue;
-    const max =
-      (
-        await Model.findOne({ _id: { $type: 'number' } }, { _id: 1 })
-          .sort({ _id: -1 })
-          .lean()
-      )?._id || 0;
-    const seq = Math.max(max, seqAntes.get(nombre) || 0);
-    await models.Counter.updateOne({ _id: nombre }, { $set: { seq } }, { upsert: true });
-  }
-}
 
 // Colecciones que la importación NO toca por seguridad:
 // - User: el backup no incluye contraseñas; reimportarlo dejaría a todos sin poder entrar.
@@ -126,7 +48,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const data = {};
     const counts = {};
-    for (const { model, file } of SECTORES) {
+    for (const { model, file } of COLECCIONES_BACKUP) {
       const Model = models[model];
       if (!Model) continue;
       let docs = await Model.find().lean();
@@ -148,7 +70,7 @@ router.get(
     zip.addFile('README.txt', Buffer.from(README));
     // Volcado canónico para reimportar
     zip.addFile('backup.json', Buffer.from(JSON.stringify({ version: 1, exportedAt: metadata.exportedAt, data }, null, 2)));
-    for (const { model, file } of SECTORES) {
+    for (const { model, file } of COLECCIONES_BACKUP) {
       zip.addFile(`${file}.json`, Buffer.from(JSON.stringify(data[model] ?? [], null, 2)));
     }
     const buf = zip.toBuffer();
@@ -221,7 +143,7 @@ router.post(
     let data, presentes;
     try {
       data = parseBackup(req.file);
-      presentes = validarBackup(data, Object.fromEntries(SECTORES.map(s => [s.model, s.file])));
+      presentes = validarBackup(data, Object.fromEntries(COLECCIONES_BACKUP.map(s => [s.model, s.file])));
     } catch (err) {
       return res.status(400).json({ error: err.message });
     }

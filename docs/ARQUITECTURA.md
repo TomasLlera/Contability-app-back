@@ -80,7 +80,8 @@ El camino inverso también existe. Al confirmar un pendiente desde la Caja (`POS
 - **Las sumatorias tienen colecciones propias** (`ConceptoSumatoria`, `MovimientoSumatoria`), así no pueden colarse en saldos, deuda, IVA ni dashboard. Ese filtro es estructural.
 - **Los movimientos entre bancos viven fuera de `CajaMovimiento`**: nunca son gasto ni ingreso.
 - **Fechas en hora argentina en todo el backend** (`utils/tz.js`, `APP_TZ`), sin depender de la zona del servidor.
-- **El backup no exporta contraseñas, y el import no toca usuarios ni auditoría**, para que restaurar no deje a nadie sin poder entrar ni falsee la traza.
+- **El backup de la web no exporta contraseñas, y su import no toca usuarios ni auditoría**, para que restaurar no deje a nadie sin poder entrar ni falsee la traza.
+- **El backup de la consola (`npm run backup`) guarda las mismas colecciones** (una sola lista, `utils/coleccionesBackup.js`), pero con las contraseñas encriptadas: sirve para rehacer una base completa y no se comparte. `backups/` está en `.gitignore`. `npm run restore` no toca los usuarios si alguno viene sin contraseña o si la lista viene vacía.
 
 ## Por qué `xlsx` está en `vendor/`
 
