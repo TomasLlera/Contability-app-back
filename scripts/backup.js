@@ -1,32 +1,11 @@
 #!/usr/bin/env node
-// Exporta todas las colecciones a un único archivo JSON.
+// Exporta a un único archivo JSON las mismas colecciones que el backup de la web.
 // Uso: node scripts/backup.js [archivo_salida]
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
-
-const COLLECTIONS = [
-  'Counter',
-  'Local',
-  'Rubro',
-  'Subrubro',
-  'Movimiento',
-  'Campo',
-  'Categoria',
-  'ImportConfig',
-  'CajaMovimiento',
-  'CajaConfig',
-  'AppConfig',
-  'User',
-  'Producto',
-  'MovimientoStock',
-  'Audit',
-  'ConceptoSumatoria',
-  'MovimientoSumatoria',
-  'Banco',
-  'MovimientoBanco',
-];
+const { COLECCIONES_BACKUP } = require('../utils/coleccionesBackup');
 
 async function main() {
   const uri = process.env.MONGODB_URI;
@@ -39,8 +18,7 @@ async function main() {
   const models = require('../models');
 
   const out = { version: 1, exportedAt: new Date().toISOString(), data: {} };
-  for (const name of COLLECTIONS) {
-    if (!models[name]) continue;
+  for (const { model: name } of COLECCIONES_BACKUP) {
     out.data[name] = await models[name].find().lean();
     console.log(`  ${name}: ${out.data[name].length} docs`);
   }
@@ -49,6 +27,7 @@ async function main() {
   fs.mkdirSync(path.dirname(fname), { recursive: true });
   fs.writeFileSync(fname, JSON.stringify(out, null, 2));
   console.log(`\nBackup escrito en ${fname}`);
+  console.log('Incluye los usuarios con su contraseña encriptada: no lo compartas ni lo subas a internet.');
   await mongoose.disconnect();
 }
 

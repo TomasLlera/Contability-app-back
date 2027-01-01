@@ -2,10 +2,12 @@
 // Restaura un backup generado por backup.js.
 // Uso: node scripts/restore.js <archivo.json> [--drop]
 // --drop borra cada colección antes de insertar (cuidado).
+// Los usuarios solo se restauran si todos traen su contraseña: el backup de la web sale sin ellas.
 require('dotenv').config();
 const fs = require('fs');
 const mongoose = require('mongoose');
 const models = require('../models');
+const recalcularContadores = require('../utils/contadores');
 const validarBackup = require('../utils/validarBackup');
 
 async function main() {
@@ -38,6 +40,11 @@ async function main() {
       console.warn(`  ${name}: modelo no encontrado, salteando`);
       continue;
     }
+    // Reemplazarlos por usuarios sin contraseña, o por ninguno, dejaría a todos sin poder entrar.
+    if (name === 'User' && (docs.length === 0 || docs.some(u => !u?.password_hash))) {
+      console.warn(`  User: ${docs.length ? 'hay usuarios sin contraseña en el archivo' : 'el archivo no trae usuarios'}, no se modificaron los actuales`);
+      continue;
+    }
     if (drop) await Model.deleteMany({});
     if (docs.length === 0) {
       console.log(`  ${name}: 0 docs`);
@@ -48,6 +55,9 @@ async function main() {
     });
     console.log(`  ${name}: ${docs.length} docs ${drop ? 'reemplazados' : 'insertados'}`);
   }
+
+  // Un contador del archivo puede quedar por debajo de los _id que no se tocaron (usuarios).
+  await recalcularContadores(new Map((await models.Counter.find().lean()).map(c => [c._id, c.seq])));
 
   await mongoose.disconnect();
   console.log('\nRestore completo');

@@ -1,33 +1,17 @@
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const { execFile } = require('child_process');
-const mongoose = require('mongoose');
 const { setupTestDb } = require('./setup');
+const { carpetaTemporal, correrScript } = require('./consola');
 const { Local, Subrubro, Movimiento } = require('../models');
 
 setupTestDb();
 
-const SCRIPT = path.join(__dirname, '..', 'scripts', 'restore.js');
-let carpeta;
+const carpeta = carpetaTemporal();
 
-beforeAll(() => {
-  carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'kontia-restore-'));
-});
-afterAll(() => fs.rmSync(carpeta, { recursive: true, force: true }));
-
-// Corre el script como desde la consola, contra la base en memoria. Arranca en una carpeta sin .env
-// y solo con estas variables: nunca puede leer las reales.
 function restaurar(contenido, ...opciones) {
   const archivo = path.join(carpeta, 'backup.json');
   fs.writeFileSync(archivo, typeof contenido === 'string' ? contenido : JSON.stringify(contenido));
-  const { host, port, name } = mongoose.connection;
-  const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, MONGODB_URI: `mongodb://${host}:${port}/${name}` };
-  return new Promise(resolve => {
-    execFile(process.execPath, [SCRIPT, archivo, ...opciones], { cwd: carpeta, env }, (err, stdout, stderr) =>
-      resolve({ codigo: err ? err.code : 0, stdout, stderr })
-    );
-  });
+  return correrScript('restore.js', [archivo, ...opciones], carpeta);
 }
 
 const foto = async () => JSON.stringify(await Promise.all([Local, Subrubro, Movimiento].map(M => M.find().sort({ _id: 1 }).lean())));

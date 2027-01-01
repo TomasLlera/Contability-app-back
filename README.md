@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml/badge.svg)](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml)
 
-> **Resumen en español.** Kontia es una app de gestión contable para comercios: proveedores y sus facturas, pagos, caja diaria con varios bancos, IVA, ventas y tarjetas, stock y reportes en Excel. Este repositorio es la API (Node.js, Express y MongoDB). Hoy la usan dos comercios reales, cada uno con su propia instancia. Tiene 520 tests automáticos y un CI que corre lint, formato y tests en cada pull request.
+> **Resumen en español.** Kontia es una app de gestión contable para comercios: proveedores y sus facturas, pagos, caja diaria con varios bancos, IVA, ventas y tarjetas, stock y reportes en Excel. Este repositorio es la API (Node.js, Express y MongoDB). Hoy la usan dos comercios reales, cada uno con su propia instancia. Tiene 530 tests automáticos y un CI que corre lint, formato y tests en cada pull request.
 
 Kontia is the REST API behind an accounting and cash-management app for small retail businesses. It is in daily use by two businesses, each running its own instance (backend + database).
 
@@ -73,12 +73,12 @@ On the first login, if the database has no users, a `superadmin` is created from
 | `npm run lint` | ESLint. |
 | `npm run format` / `format:check` | Prettier write / check. |
 | `npm run new-tenant -- <name>` | Prints the secrets for a new business instance (touches no database). |
-| `npm run backup` / `restore` | Dump / restore every collection as JSON. **They connect to the database in `MONGODB_URI`.** |
+| `npm run backup` / `restore` | Dump / restore as JSON, with the same collections as the web backup. **They connect to the database in `MONGODB_URI`, and the file includes users with their password hashes: never share it.** |
 | `npm run migrar-bancos -- --dry-run` | Multi-bank migration report (without `--dry-run` it applies it; idempotent). |
 
 ## Tests and quality
 
-- **520 tests in 37 files**, all passing. They hit the API over HTTP (status codes, permissions, validation) and cover money and dates: payment allocation, cash-register sync, partial payments, VAT, imports, backup and restore.
+- **530 tests in 38 files**, all passing. They hit the API over HTTP (status codes, permissions, validation) and cover money and dates: payment allocation, cash-register sync, partial payments, VAT, imports, backup and restore.
 - **Coverage:** 80.5% of lines, 76.3% of statements, 76% of functions, 61.8% of branches.
 - **ESLint:** 0 errors. Functions with cyclomatic complexity above 25 are reported as warnings (20 today) and tracked as technical debt.
 - **Prettier** formatting, checked in CI.
