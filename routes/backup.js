@@ -7,6 +7,11 @@ const requireSuperAdmin = require('../middleware/requireSuperAdmin');
 const { writeAudit } = require('../middleware/audit');
 const models = require('../models');
 
+// Tope de lo que puede ocupar un ZIP ya descomprimido, sumando todos sus archivos. El límite de
+// subida no alcanza: un ZIP de pocos KB puede declarar varios GB y dejar al servidor sin memoria.
+// El export guarda los datos dos veces (backup.json y un archivo por sector): entran ~50 MB de datos.
+const MAX_BACKUP_DESCOMPRIMIDO_MB = 100;
+
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
 // Sectores del backup: cada colección en su propio archivo JSON (nombre humano).
@@ -164,17 +169,36 @@ router.get(
   })
 );
 
+// Lee backup.json del ZIP subido. adm-zip informa en inglés y sin código de error: acá se traduce.
+function leerBackupDelZip(buffer) {
+  let entry, texto;
+  try {
+    entry = new AdmZip(buffer, { maxSize: MAX_BACKUP_DESCOMPRIMIDO_MB * 1024 * 1024 }).getEntry('backup.json');
+    if (entry) texto = entry.getData().toString('utf8');
+  } catch (err) {
+    if (/larger than the allowed/.test(err.message)) {
+      throw new Error(`El backup es demasiado grande: descomprimido supera los ${MAX_BACKUP_DESCOMPRIMIDO_MB} MB permitidos. No se modificó ningún dato.`, {
+        cause: err,
+      });
+    }
+    throw new Error('El ZIP está dañado o no es un ZIP válido. No se modificó ningún dato.', { cause: err });
+  }
+  if (!entry) throw new Error('El ZIP no contiene backup.json (¿es un backup válido de CA-Gestión?)');
+  try {
+    return JSON.parse(texto);
+  } catch (err) {
+    throw new Error('El backup.json del ZIP está dañado. No se modificó ningún dato.', { cause: err });
+  }
+}
+
 // Extrae el objeto `data` (Model → docs) de un archivo subido (ZIP o JSON).
 function parseBackup(file) {
   const nombre = (file.originalname || '').toLowerCase();
   const esZip = nombre.endsWith('.zip') || file.mimetype === 'application/zip' || file.mimetype === 'application/x-zip-compressed';
 
   if (esZip) {
-    const zip = new AdmZip(file.buffer);
-    const entry = zip.getEntry('backup.json');
-    if (!entry) throw new Error('El ZIP no contiene backup.json (¿es un backup válido de CA-Gestión?)');
-    const dump = JSON.parse(entry.getData().toString('utf8'));
-    if (!dump || typeof dump.data !== 'object') throw new Error('backup.json con formato inválido');
+    const dump = leerBackupDelZip(file.buffer);
+    if (!dump?.data || typeof dump.data !== 'object') throw new Error('backup.json con formato inválido');
     return dump.data;
   }
 

@@ -1,10 +1,12 @@
+const fs = require('fs');
+const path = require('path');
 const { setupTestDb } = require('./setup');
 const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const AdmZip = require('adm-zip');
 const app = require('../server');
-const { User, Counter, Local, Rubro, Subrubro, Movimiento, Audit } = require('../models');
+const { User, Counter, Local, Rubro, Subrubro, Movimiento, CajaMovimiento, Producto, Audit } = require('../models');
 
 setupTestDb();
 
@@ -212,5 +214,102 @@ describe('Backup: import', () => {
     expect((await importar(body, 'b.json', 'replace', adminToken)).status).toBe(403);
     expect((await importar(body, 'b.json', 'replace', viewerToken)).status).toBe(403);
     expect(await Subrubro.countDocuments()).toBe(1);
+  });
+});
+
+// Hecho con el export de Kontia cuando usaba adm-zip 0.5.18, con datos inventados.
+describe('Backup: restaurar uno hecho con adm-zip 0.5.18', () => {
+  const viejo = fs.readFileSync(path.join(__dirname, 'archivos', 'backup-adm-zip-0.5.18.zip'));
+
+  beforeEach(bootstrap);
+
+  it.each(['replace', 'merge'])('modo %s: recupera todos los datos', async modo => {
+    const res = await importar(viejo, 'backup.zip', modo);
+    expect(res.status).toBe(200);
+    expect(res.body.importado).toMatchObject({ Local: 1, Rubro: 1, Subrubro: 2, Movimiento: 3, CajaMovimiento: 1, Producto: 1 });
+
+    expect((await Local.findOne().lean()).nombre).toBe('Almacén de Prueba');
+    expect((await Subrubro.find().sort({ _id: 1 }).lean()).map(s => s.nombre)).toEqual(['Mayorista Ñandú', 'Panadería (prueba)']);
+    const movs = await Movimiento.find().sort({ _id: 1 }).lean();
+    expect(movs.map(m => [m.tipo, m.monto || 0, m.pago || 0, m.fecha])).toEqual([
+      ['factura', 1234.56, 0, '2025-03-01'],
+      ['pago', 0, 234.56, '2025-03-10'],
+      ['factura', 0.1, 0, '2025-12-31'],
+    ]);
+    expect(movs[0]).toMatchObject({ concepto: 'Azúcar', campos_extra: { Factura: 'A-0001' }, fecha_vencimiento: '2025-03-31' });
+    expect(movs[1].facturas_vinculadas_ids).toEqual([1]);
+    expect(await CajaMovimiento.findById(1).lean()).toMatchObject({ concepto: 'Limpieza', monto: 500.5 });
+    expect(await Producto.findById(1).lean()).toMatchObject({ nombre: 'Harina 000', stock_actual: 12.5 });
+  });
+});
+
+describe('Backup: un ZIP inválido no toca los datos', () => {
+  const MB = 1024 * 1024;
+  const GRANDE = /demasiado grande: descomprimido supera los 100 MB/;
+  const DANADO = /está dañado/;
+
+  const zipCon = (contenido, nombre = 'backup.json') => {
+    const zip = new AdmZip();
+    zip.addFile(nombre, contenido);
+    return zip.toBuffer();
+  };
+  // Un backup que, si se aceptara en modo "reemplazar", borraría los movimientos y los subrubros.
+  const vaciador = (relleno = 0) => Buffer.from(JSON.stringify({ data: { Subrubro: [], Movimiento: [] } }).padEnd(relleno));
+
+  // Cambia el tamaño descomprimido declarado, en el encabezado del archivo y en el índice del ZIP.
+  const declarar = (buf, bytes) => {
+    const indice = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    buf.writeUInt32LE(bytes, 22);
+    buf.writeUInt32LE(bytes, indice + 24);
+    return buf;
+  };
+  const romperContenido = buf => {
+    const inicio = 30 + buf.readUInt16LE(26) + buf.readUInt16LE(28);
+    for (let i = inicio; i < inicio + 10; i++) buf[i] ^= 0xff;
+    return buf;
+  };
+
+  const foto = async () =>
+    JSON.stringify(await Promise.all([Local, Rubro, Subrubro, Movimiento, User, Counter, Audit].map(M => M.find().sort({ _id: 1 }).lean())));
+
+  beforeEach(async () => {
+    await bootstrap();
+    await Movimiento.create({ _id: 1, subrubro_id: 1, tipo: 'factura', monto: 100, fecha: '2025-03-01' });
+  });
+
+  it.each([
+    ['muy comprimido, con su tamaño real', () => zipCon(vaciador(101 * MB)), GRANDE],
+    [
+      'que supera el tope sumando otro archivo',
+      () => {
+        const zip = new AdmZip(zipCon(vaciador(60 * MB)));
+        zip.addFile('movimientos.json', Buffer.alloc(41 * MB, ' '));
+        return zip.toBuffer();
+      },
+      GRANDE,
+    ],
+    ['que declara 1,5 GB y pesa bytes', () => declarar(zipCon(vaciador()), 1500 * 1000 * 1000), GRANDE],
+    ['muy comprimido que declara 0 bytes', () => declarar(zipCon(vaciador(101 * MB)), 0), DANADO],
+    ['muy comprimido que declara 1 KB', () => declarar(zipCon(vaciador(101 * MB)), 1024), DANADO],
+    ['cortado a la mitad', () => zipCon(vaciador()).subarray(0, 60), DANADO],
+    ['con el contenido alterado', () => romperContenido(zipCon(vaciador())), DANADO],
+    ['que no es un ZIP', () => Buffer.from('esto no es un zip'), DANADO],
+    ['vacío', () => Buffer.alloc(0), DANADO],
+    ['con un backup.json cortado', () => zipCon(vaciador().subarray(0, 20)), DANADO],
+    ['con un backup.json sin datos', () => zipCon(json({ data: null })), /formato inválido/],
+  ])('un ZIP %s → 400', async (_, armar, mensaje) => {
+    const buf = armar();
+    const antes = await foto();
+    for (const modo of ['replace', 'merge']) {
+      const res = await importar(buf, 'backup.zip', modo);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(mensaje);
+    }
+    expect(await foto()).toBe(antes);
+  });
+
+  it('un ZIP grande que no llega al tope se acepta', async () => {
+    const res = await importar(zipCon(vaciador(99 * MB)), 'backup.zip', 'merge');
+    expect(res.status).toBe(200);
   });
 });
