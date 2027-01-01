@@ -20,6 +20,7 @@ const {
 } = require('./models');
 const logger = require('./logger');
 const { hoyLocal, esFechaValida, sumarDias: sumarDiasISO } = require('./utils/tz');
+const { escaparRegex } = require('./utils/texto');
 
 // Error de datos de entrada: el errorHandler lo responde como 400 con el mensaje.
 // Antes estas validaciones tiraban un Error común y salían como 500.
@@ -201,11 +202,6 @@ async function recomputarVencimientosSubrubro(subId) {
 
 const withId = doc => (doc ? { ...doc, id: doc._id } : doc);
 const withIds = arr => arr.map(withId);
-
-// Texto del usuario usado dentro de una expresión regular: se escapa. Sin esto,
-// "Frutas (A)" no coincidía consigo mismo, "*" rompía con 500 y un patrón como
-// "(a+)+$" en la búsqueda forzaba backtracking sobre toda la colección.
-const escaparRegex = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const r2 = n => Math.round((n || 0) * 100) / 100;
 
