@@ -35,18 +35,31 @@ const ARRASTRE_MANUAL_DESDE = process.env.CAJA_ARRASTRE_MANUAL_DESDE || '2026-09
 
 const TIPOS_CAJA = ['saldo_inicial', 'saldo_cuenta', 'ingreso_extra', 'empleado', 'gasto'];
 
+// Mensaje de error del monto para ese tipo de ítem, o null si es válido.
+function validarMonto(monto, tipo) {
+  // '', null, false o [] valen 0 para Number(): un monto que falta se guardaría como un saldo en 0.
+  const esNumero = typeof monto === 'number' || (typeof monto === 'string' && monto.trim() !== '');
+  const n = esNumero ? Number(monto) : NaN;
+  if (!Number.isFinite(n)) return 'El monto debe ser un número';
+  // El saldo en cuenta puede ser 0 o negativo (cuenta en descubierto); el saldo inicial, 0
+  // (la caja arranca sin efectivo); el resto, ninguno de los dos.
+  if (tipo === 'saldo_cuenta') return null;
+  if (tipo === 'saldo_inicial') return n < 0 ? 'El saldo inicial no puede ser negativo' : null;
+  return n <= 0 ? 'El monto debe ser mayor a 0' : null;
+}
+
 // Validación de los campos de un ítem de Caja (alta y edición; los ausentes no se
 // validan). Devuelve el mensaje de error o null. Antes un monto negativo o una fecha
 // imposible se guardaban tal cual, y un monto no numérico daba 500.
-function validarCamposCaja({ fecha, tipo, monto, metodo }, tipoActual) {
+// `actual` = el ítem guardado, en la edición.
+function validarCamposCaja({ fecha, tipo, monto, metodo }, actual) {
   if (fecha !== undefined && !esFechaValida(fecha)) return 'Fecha inválida';
   if (tipo !== undefined && !TIPOS_CAJA.includes(tipo)) return `Tipo inválido: ${tipo}`;
-  if (monto !== undefined) {
-    const n = Number(monto);
-    if (!Number.isFinite(n)) return 'El monto debe ser un número';
-    // El saldo en cuenta puede ser 0 o negativo (cuenta en descubierto); el resto no.
-    if ((tipo ?? tipoActual) !== 'saldo_cuenta' && n <= 0) return 'El monto debe ser mayor a 0';
-  }
+  const tipoFinal = tipo ?? actual?.tipo;
+  // Si cambia el tipo sin mandar el monto, vale el guardado: un saldo en 0 no puede pasar a gasto.
+  const montoFinal = actual && monto === undefined && tipoFinal !== actual.tipo ? actual.monto : monto;
+  const errorMonto = montoFinal === undefined ? null : validarMonto(montoFinal, tipoFinal);
+  if (errorMonto) return errorMonto;
   if (metodo !== undefined && metodo !== null && !['efectivo', 'transferencia'].includes(metodo)) return `Método inválido: ${metodo}`;
   return null;
 }
@@ -669,7 +682,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { fecha, tipo, monto, metodo, subrubro_id, es_especial, movimiento_id, confirmado, idempotency_key } = req.body;
     const concepto = movimiento_id ? req.body.concepto : conceptoManual(tipo, req.body.concepto);
-    if (!fecha || !tipo || !concepto || !monto) return res.status(400).json({ error: 'Faltan campos' });
+    if ([fecha, tipo, concepto].some(v => !v) || (!monto && monto !== 0)) return res.status(400).json({ error: 'Faltan campos' });
     const errorCampos = validarCamposCaja({ fecha, tipo, monto, metodo });
     if (errorCampos) return res.status(400).json({ error: errorCampos });
     // Un subrubro Sumatoria no tiene facturas: un gasto vinculado acá crearía un "pago"
@@ -1121,7 +1134,7 @@ router.put(
     if (conFactura && cambiaTipo) {
       return res.status(400).json({ error: 'No se puede cambiar el tipo de un ítem vinculado a una factura' });
     }
-    const errorCampos = validarCamposCaja({ fecha, tipo, monto, metodo }, actual.tipo);
+    const errorCampos = validarCamposCaja({ fecha, tipo, monto, metodo }, actual);
     if (errorCampos) return res.status(400).json({ error: errorCampos });
 
     const upd = {};
