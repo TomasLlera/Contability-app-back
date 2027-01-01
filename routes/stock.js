@@ -1,12 +1,12 @@
 const express = require('express');
 const router = express.Router();
-const multer = require('multer');
 const XLSX = require('xlsx');
 const { Producto, MovimientoStock, Counter, Subrubro } = require('../models');
 const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
+const subirArchivo = require('../middleware/subirArchivo');
 // Límite de 10 MB: el archivo se procesa en memoria (antes no había tope).
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const recibirArchivo = subirArchivo(10);
 
 const { hoyLocal } = require('../utils/tz');
 const now = () => hoyLocal();
@@ -203,7 +203,7 @@ router.get('/export-productos', async (req, res, next) => {
 });
 
 // POST /api/stock/import-productos — importa productos desde Excel
-router.post('/import-productos', requireAdmin, audit('producto_import'), upload.single('file'), async (req, res, next) => {
+router.post('/import-productos', requireAdmin, audit('producto_import'), recibirArchivo, async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Archivo requerido' });
     const wb = XLSX.read(req.file.buffer, { type: 'buffer' });

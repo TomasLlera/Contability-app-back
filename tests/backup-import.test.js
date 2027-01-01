@@ -308,6 +308,36 @@ describe('Backup: un ZIP inválido no toca los datos', () => {
     expect(await foto()).toBe(antes);
   });
 
+  // Cada valor viene junto a una colección sana, que tampoco se tiene que tocar.
+  it.each([
+    ['un objeto', { 1: { _id: 1, nombre: 'X' } }],
+    ['un texto', 'dañado'],
+    ['un número', 3],
+    ['null', null],
+  ])('una colección que viene como %s → 400, en ZIP y en JSON', async (_, valor) => {
+    const backup = json({ data: { Subrubro: [{ _id: 9, rubro_id: 1, nombre: 'Nuevo', monto_base: 0 }], Movimiento: valor } });
+    const antes = await foto();
+    for (const modo of ['replace', 'merge']) {
+      for (const [buf, nombre] of [
+        [zipCon(backup), 'backup.zip'],
+        [backup, 'backup.json'],
+      ]) {
+        const res = await importar(buf, nombre, modo);
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe('El backup está dañado: no se pueden leer los datos de movimientos. No se modificó ningún dato.');
+      }
+    }
+    expect(await foto()).toBe(antes);
+  });
+
+  it('un archivo de más de 50 MB → 413 y el mensaje dice su límite', async () => {
+    const antes = await foto();
+    const res = await importar(Buffer.alloc(50 * MB + 1), 'backup.zip', 'replace');
+    expect(res.status).toBe(413);
+    expect(res.body.error).toBe('El archivo es demasiado grande (máximo 50 MB)');
+    expect(await foto()).toBe(antes);
+  });
+
   it('un ZIP grande que no llega al tope se acepta', async () => {
     const res = await importar(zipCon(vaciador(99 * MB)), 'backup.zip', 'merge');
     expect(res.status).toBe(200);

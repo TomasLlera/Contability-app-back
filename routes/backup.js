@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const multer = require('multer');
 const AdmZip = require('adm-zip');
 const { asyncHandler } = require('../middleware/errorHandler');
 const requireSuperAdmin = require('../middleware/requireSuperAdmin');
 const { writeAudit } = require('../middleware/audit');
+const subirArchivo = require('../middleware/subirArchivo');
 const models = require('../models');
 
 // Tope de lo que puede ocupar un ZIP ya descomprimido, sumando todos sus archivos. El límite de
@@ -12,7 +12,7 @@ const models = require('../models');
 // El export guarda los datos dos veces (backup.json y un archivo por sector): entran ~50 MB de datos.
 const MAX_BACKUP_DESCOMPRIMIDO_MB = 100;
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+const recibirArchivo = subirArchivo(50);
 
 // Sectores del backup: cada colección en su propio archivo JSON (nombre humano).
 const SECTORES = [
@@ -213,7 +213,7 @@ function parseBackup(file) {
 router.post(
   '/import',
   requireSuperAdmin,
-  upload.single('file'),
+  recibirArchivo,
   asyncHandler(async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Subí un archivo de backup (.zip o .json)' });
 
@@ -228,6 +228,13 @@ router.post(
     const presentes = Object.keys(data).filter(k => conocidos.includes(k));
     if (presentes.length === 0) {
       return res.status(400).json({ error: 'El backup no contiene ninguna colección reconocida' });
+    }
+
+    // Antes de escribir: en "reemplazar", una colección que no es una lista se borraría sin cargar nada.
+    const sinLista = presentes.filter(k => !Array.isArray(data[k]));
+    if (sinLista.length > 0) {
+      const archivos = SECTORES.filter(s => sinLista.includes(s.model)).map(s => s.file);
+      return res.status(400).json({ error: `El backup está dañado: no se pueden leer los datos de ${archivos.join(', ')}. No se modificó ningún dato.` });
     }
 
     const mode = req.body.mode === 'replace' ? 'replace' : 'merge';
@@ -247,7 +254,7 @@ router.post(
         continue;
       }
       const Model = models[model];
-      const docs = Array.isArray(data[model]) ? data[model] : [];
+      const docs = data[model];
       try {
         if (mode === 'replace') await Model.deleteMany({});
         if (docs.length > 0) {

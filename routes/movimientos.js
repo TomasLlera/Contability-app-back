@@ -2,13 +2,14 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const XLSX = require('xlsx');
-const multer = require('multer');
-// Límite de 10 MB: el archivo se procesa en memoria (antes no había tope).
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const { asyncHandler } = require('../middleware/errorHandler');
 const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
+const subirArchivo = require('../middleware/subirArchivo');
 const { hoyLocal } = require('../utils/tz');
+
+// Límite de 10 MB: el archivo se procesa en memoria (antes no había tope).
+const recibirArchivo = subirArchivo(10);
 
 router.get(
   '/vencimientos/proximos',
@@ -200,7 +201,7 @@ router.get('/export/:subrubroId', async (req, res) => {
   }
 });
 
-router.post('/import/:rubroId', requireAdmin, upload.single('file'), audit('movimientos_import'), async (req, res) => {
+router.post('/import/:rubroId', requireAdmin, recibirArchivo, audit('movimientos_import'), async (req, res) => {
   try {
     const rubroId = Number(req.params.rubroId);
     const mapping = JSON.parse(req.body.mapping || '{}');
