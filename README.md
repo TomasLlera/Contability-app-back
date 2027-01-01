@@ -2,11 +2,25 @@
 
 [![CI](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml/badge.svg)](https://github.com/TomasLlera/Contability-app-back/actions/workflows/ci.yml)
 
-> **Resumen en español.** Kontia es una app de gestión contable para comercios: proveedores y sus facturas, pagos, caja diaria con varios bancos, IVA, ventas y tarjetas, stock y reportes en Excel. Este repositorio es la API (Node.js, Express y MongoDB). Hoy la usan dos comercios reales, cada uno con su propia instancia. Tiene 546 tests automáticos y un CI que corre lint, formato y tests en cada pull request.
+> **Resumen en español.** Kontia es una app de gestión contable para comercios: proveedores y sus facturas, pagos, caja diaria con varios bancos, IVA, ventas y tarjetas, stock y reportes en Excel. Este repositorio es la API (Node.js, Express y MongoDB). Hoy la usa un comercio real todos los días; otro la usó y está en pausa. Cada comercio tiene su propia instancia. Tiene 546 tests automáticos y un CI que corre lint, formato y tests en cada pull request.
 
-Kontia is the REST API behind an accounting and cash-management app for small retail businesses. It is in daily use by two businesses, each running its own instance (backend + database).
+Kontia is the REST API behind an accounting and cash-management app for small retail businesses. One shop uses it every day; a second one used it and is currently on pause. Each business runs its own instance (backend + database). The web client lives in its own repository: **[Contability-app-front](https://github.com/TomasLlera/Contability-app-front)** (React and Vite).
 
-<!-- SCREENSHOTS: add 2–3 images or a GIF here (Caja del Día, a supplier ledger, the IVA summary). Use demo data only. -->
+## Screenshots
+
+Demo data only: the shop, its suppliers and every amount are made up. The app's interface is in Spanish.
+
+**Daily cash register** — what came in, what is due today and what is left in cash and in each bank.
+
+![Caja del Día on a desktop: opening cash balance, balance of two banks, income, two employees' registers, three supplier invoices waiting to be paid, three cash expenses already paid, and the closing totals on the right](https://raw.githubusercontent.com/TomasLlera/Contability-app-front/main/docs/capturas/caja-del-dia.png)
+
+**Supplier ledger** — every invoice with its payments, open balance and due date.
+
+![Account of a supplier on a desktop: totals at the top and a table with paid, partially paid and pending invoices, a credit note, one invoice two days overdue and another due in three days](https://raw.githubusercontent.com/TomasLlera/Contability-app-front/main/docs/capturas/cuenta-proveedor.png)
+
+**Monthly IVA (VAT) summary on a phone** — one card per month, with the detail a tap away.
+
+<img src="https://raw.githubusercontent.com/TomasLlera/Contability-app-front/main/docs/capturas/iva-celular.png" width="300" alt="IVA summary on a phone: one card per month with sales and the resulting balance; November is open with its breakdown, and October has a balance in favor">
 
 ## The problem
 
@@ -79,7 +93,7 @@ On the first login, if the database has no users, a `superadmin` is created from
 ## Tests and quality
 
 - **546 tests in 39 files**, all passing. They hit the API over HTTP (status codes, permissions, validation) and cover money and dates: payment allocation, cash-register sync, partial payments, VAT, imports, backup and restore.
-- **Coverage:** 80.5% of lines, 76.3% of statements, 76% of functions, 61.8% of branches.
+- **Coverage:** 83.0% of lines, 79.0% of statements, 78.3% of functions, 65.7% of branches.
 - **ESLint:** 0 errors. Functions with cyclomatic complexity above 25 are reported as warnings (20 today) and tracked as technical debt.
 - **Prettier** formatting, checked in CI.
 - **CI:** the `verificar` job runs install, lint, format check and tests on every pull request and every push to `main`, which is protected: changes reach it only through pull requests.
