@@ -25,19 +25,20 @@ const excel = (hoja, filas) => {
   return XLSX.write(libro, { type: 'buffer', bookType: 'xlsx' });
 };
 const DIAS = ['2026-10-01', '2026-10-02', '2026-10-03'];
-const subir = (ruta, archivo, campos = {}) => {
-  const req = auth(request(app).post(ruta));
+const subir = (ruta, archivo, campos = {}, destino = app) => {
+  const req = auth(request(destino).post(ruta));
   for (const [k, v] of Object.entries(campos)) req.field(k, v);
   return req.attach('file', archivo, 'prueba.xlsx');
 };
-const movimientos = mode => () =>
+const movimientos = (mode, destino) => () =>
   subir(
     '/api/movimientos/import/1',
     excel(
       'Proveedor nuevo',
       DIAS.map((Fecha, i) => ({ Fecha, Monto: 100 + i }))
     ),
-    { mapping: JSON.stringify({ Fecha: 'fecha', Monto: 'monto' }), mode }
+    { mapping: JSON.stringify({ Fecha: 'fecha', Monto: 'monto' }), mode },
+    destino
   );
 const compras = () =>
   subir(
@@ -112,10 +113,13 @@ describe.each(IMPORTACIONES)('importar %s', (_nombre, importar, Modelo, metodo) 
 it('si se corta la conexión, la importación en curso conserva su turno hasta terminar', async () => {
   const { llego, seguir } = frenar(Movimiento, 'insertMany');
   const importar = movimientos('skip_duplicates');
-  const primera = importar();
+  // Servidor propio: al cortar el pedido, supertest no cierra el suyo y Jest no terminaría.
+  const servidor = app.listen(0);
+  const primera = movimientos('skip_duplicates', servidor)();
   primera.end(() => {});
   await llego;
   primera.abort();
+  await new Promise(r => servidor.close(r));
   expect((await importar()).status).toBe(409);
   seguir();
   let ultima = await importar();
