@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
-const multer = require('multer');
 const XLSX = require('xlsx');
 const PDFDocument = require('pdfkit');
 const { IvaCompra, IvaVenta, IvaConfig, IvaCredito, IvaAjuste, Counter, Movimiento } = require('../models');
 const requireAdmin = require('../middleware/requireAdmin');
 const { audit } = require('../middleware/audit');
+const subirArchivo = require('../middleware/subirArchivo');
 // Límite de 10 MB: el archivo se procesa en memoria (antes no había tope).
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const recibirArchivo = subirArchivo(10);
 
 const nowTs = () => new Date().toISOString();
 const withId = doc => (doc ? { ...doc, id: doc._id } : doc);
@@ -217,7 +217,7 @@ router.get('/compras/lotes', async (req, res, next) => {
 });
 
 // POST /api/iva/compras/import — sube un Excel, valida duplicados y ACUMULA
-router.post('/compras/import', requireAdmin, audit('iva_compra_import'), upload.single('file'), async (req, res, next) => {
+router.post('/compras/import', requireAdmin, audit('iva_compra_import'), recibirArchivo, async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Archivo requerido' });
     const mapping = await getMapping();

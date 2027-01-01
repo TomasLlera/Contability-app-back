@@ -139,6 +139,8 @@ describe('Importar Excel: sesión, permiso y tamaño', () => {
   });
 
   it.each(RUTAS)('%s rechaza un archivo de más de 10 MB', async ruta => {
-    expect((await subir(ruta, Buffer.alloc(10 * 1024 * 1024 + 1))).status).toBe(413);
+    const res = await subir(ruta, Buffer.alloc(10 * 1024 * 1024 + 1));
+    expect(res.status).toBe(413);
+    expect(res.body.error).toBe('El archivo es demasiado grande (máximo 10 MB)');
   });
 });
