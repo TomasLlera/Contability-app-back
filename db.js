@@ -2904,8 +2904,8 @@ const db = {
   },
 
   async getConfig() {
-    let cfg = await AppConfig.findById('main').lean();
-    if (!cfg) cfg = await AppConfig.create({ _id: 'main' }).then(d => d.toObject());
+    // Una sola operación: si dos sesiones entran a la vez en una base nueva, una la crea y la otra la lee.
+    const cfg = await AppConfig.findOneAndUpdate({ _id: 'main' }, {}, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }).lean();
     return { ...cfg, id: cfg._id };
   },
 
