@@ -105,7 +105,7 @@ Las actualizaciones no aparecen solas: hay que mirar cada tanto los [avisos de s
 
 ## Tope al restaurar un backup
 
-`POST /api/backup/import` rechaza con 400 los ZIP que descomprimidos superan `MAX_BACKUP_DESCOMPRIMIDO_MB` (100 MB, en `routes/backup.js`), y también los dañados. También rechaza con 400 los backups, en ZIP o JSON, con alguna colección que no venga como lista. Todo se revisa antes de escribir, así que un rechazo no cambia ningún dato.
+`POST /api/backup/import` rechaza con 400 los ZIP que descomprimidos superan `MAX_BACKUP_DESCOMPRIMIDO_MB` (100 MB, en `routes/backup.js`), y también los dañados. También rechaza con 400 los backups, en ZIP o JSON, con alguna colección que no venga como lista. Todo se revisa antes de escribir, así que un rechazo no cambia ningún dato. `npm run restore` revisa las colecciones con la misma función (`utils/validarBackup.js`).
 
 - El tope suma todos los archivos del ZIP. El export guarda los datos dos veces (`backup.json` y un archivo por sector), así que alcanza para unos 50 MB de datos.
 - Existe porque un ZIP de pocos KB puede ocupar varios GB al abrirse y dejar al servidor sin memoria. Antes de subirlo, mirar cuánta memoria tiene el servidor: al leer el JSON se usa bastante más que su tamaño.

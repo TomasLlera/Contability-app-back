@@ -330,6 +330,14 @@ describe('Backup: un ZIP inválido no toca los datos', () => {
     expect(await foto()).toBe(antes);
   });
 
+  it.each(['replace', 'merge'])('un JSON con "data": null → 400, en modo %s', async modo => {
+    const antes = await foto();
+    const res = await importar(json({ data: null }), 'backup.json', modo);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/formato inválido/);
+    expect(await foto()).toBe(antes);
+  });
+
   it('un archivo de más de 50 MB → 413 y el mensaje dice su límite', async () => {
     const antes = await foto();
     const res = await importar(Buffer.alloc(50 * MB + 1), 'backup.zip', 'replace');

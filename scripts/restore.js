@@ -5,6 +5,8 @@
 require('dotenv').config();
 const fs = require('fs');
 const mongoose = require('mongoose');
+const models = require('../models');
+const validarBackup = require('../utils/validarBackup');
 
 async function main() {
   const file = process.argv[2];
@@ -21,13 +23,14 @@ async function main() {
 
   const raw = fs.readFileSync(file, 'utf8');
   const dump = JSON.parse(raw);
-  if (!dump.data) {
-    console.error('Formato de backup inválido');
+  try {
+    validarBackup(dump?.data, Object.fromEntries(mongoose.modelNames().map(n => [n, n])));
+  } catch (err) {
+    console.error(err.message);
     process.exit(1);
   }
 
   await mongoose.connect(uri);
-  const models = require('../models');
 
   for (const [name, docs] of Object.entries(dump.data)) {
     const Model = models[name];
